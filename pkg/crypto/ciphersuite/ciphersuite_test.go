@@ -12,8 +12,11 @@ import (
 )
 
 func TestCapabilitySizing(t *testing.T) {
+	require.Zero(t, (Capabilities{}).MaxPlaintextLen())
+
 	aead, err := NewAEADCapabilities(protocol.Version1_2, 64, 0, 16, 0)
 	require.NoError(t, err)
+	require.Equal(t, 64, aead.MaxPlaintextLen())
 	protectedLen, err := aead.ProtectedLen(37)
 	require.NoError(t, err)
 	require.Equal(t, 53, protectedLen)
@@ -25,6 +28,7 @@ func TestCapabilitySizing(t *testing.T) {
 
 	cbc, err := NewCBCCapabilities(64, 32, 16)
 	require.NoError(t, err)
+	require.Equal(t, 64, cbc.MaxPlaintextLen())
 	protectedLen, err = cbc.ProtectedLen(37)
 	require.NoError(t, err)
 	require.Equal(t, 96, protectedLen)
