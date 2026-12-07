@@ -80,13 +80,6 @@ type postHandshakeFlightID struct {
 	MessageSequence uint16
 }
 
-type postHandshakeFragment = SentHandshakeFragment
-
-type postHandshakeRecord struct {
-	Flight    postHandshakeFlightID
-	Fragments []postHandshakeFragment
-}
-
 type postHandshakeOutcome struct {
 	err error
 }
@@ -108,12 +101,8 @@ type reliablePostHandshakeFlight struct {
 	// All retransmissions will use this epoch/key generation.
 	Epoch uint64
 
-	// Logical fragments not yet acknowledged.
-	PendingFragments map[postHandshakeFragment]struct{}
-
-	// Every record number used by the transmission and all
-	// retransmissions.
-	SentRecords map[protocol.RecordNumber]struct{}
+	// Shared per-flight outstanding-byte and alias tracker.
+	ack reliableFlight
 
 	RetransmitInterval time.Duration
 	NextRetransmit     time.Time
@@ -177,8 +166,8 @@ type postHandshake struct {
 
 	flights map[postHandshakeFlightID]*reliablePostHandshakeFlight
 
-	// Reverse lookup for received ACK record numbers.
-	recordIndex map[protocol.RecordNumber]postHandshakeRecord
+	// Reverse lookup from emitted record numbers to their owning flight.
+	recordIndex map[protocol.RecordNumber]postHandshakeFlightID
 
 	initialRetransmitInterval time.Duration
 	handshakeContext
@@ -221,7 +210,7 @@ func (c *postHandshakeCompletion) result() error {
 }
 
 func newPostHandshake(ctx handshakeContext) *postHandshake {
-	return &postHandshake{commands: make(chan postHandshakeCommand), flights: make(map[postHandshakeFlightID]*reliablePostHandshakeFlight), recordIndex: make(map[protocol.RecordNumber]postHandshakeRecord), initialRetransmitInterval: ctx.cfg.InitialRetransmitInterval, handshakeContext: ctx}
+	return &postHandshake{commands: make(chan postHandshakeCommand), flights: make(map[postHandshakeFlightID]*reliablePostHandshakeFlight), recordIndex: make(map[protocol.RecordNumber]postHandshakeFlightID), initialRetransmitInterval: ctx.cfg.InitialRetransmitInterval, handshakeContext: ctx}
 }
 
 func (p *postHandshake) initialize() {
@@ -378,52 +367,44 @@ func (p *postHandshake) writeApplicationData(conn Conn, command postHandshakeCom
 }
 
 func (p *postHandshake) applyACK(ack protocol.ACK) []postHandshakeFlightID {
-	completed := map[postHandshakeFlightID]struct{}{}
+	var (
+		order    []postHandshakeFlightID
+		byFlight map[postHandshakeFlightID][]protocol.RecordNumber
+	)
 	for _, number := range ack.Records {
-		record, ok := p.recordIndex[number]
+		id, ok := p.recordIndex[number]
 		if !ok {
 			continue
 		}
-
-		flight := p.flights[record.Flight]
-		if flight == nil {
-			delete(p.recordIndex, number)
-
+		delete(p.recordIndex, number)
+		if p.flights[id] == nil {
 			continue
 		}
-
-		for _, fragment := range record.Fragments {
-			acknowledgeFragments(flight.PendingFragments, fragment)
+		if byFlight == nil {
+			byFlight = map[postHandshakeFlightID][]protocol.RecordNumber{}
 		}
-		delete(p.recordIndex, number)
-		if len(flight.PendingFragments) == 0 {
-			completed[flight.ID] = struct{}{}
+		if _, seen := byFlight[id]; !seen {
+			order = append(order, id)
+		}
+		byFlight[id] = append(byFlight[id], number)
+	}
+
+	var completed []postHandshakeFlightID
+	for _, id := range order {
+		flight := p.flights[id]
+		result := flight.ack.acknowledgeRecords(byFlight[id])
+		if len(result.Messages) != 0 && !flight.ack.hasPending() {
+			completed = append(completed, id)
 		}
 	}
 
-	out := make([]postHandshakeFlightID, 0, len(completed))
-	for id := range completed {
-		out = append(out, id)
-	}
-
-	return out
+	return completed
 }
 
-func (p *postHandshake) registerTransmission(flight *reliablePostHandshakeFlight, records []SentHandshakeRecord, first bool) {
+func (p *postHandshake) registerTransmission(flight *reliablePostHandshakeFlight, records []SentHandshakeRecord) {
+	flight.ack.trackRecords(records)
 	for _, record := range records {
-		fragments := make([]postHandshakeFragment, 0, len(record.Fragments))
-		for _, fragment := range record.Fragments {
-			fragments = append(fragments, fragment)
-			if first {
-				flight.PendingFragments[fragment] = struct{}{}
-			}
-		}
-
-		flight.SentRecords[record.Number] = struct{}{}
-		p.recordIndex[record.Number] = postHandshakeRecord{
-			Flight:    flight.ID,
-			Fragments: fragments,
-		}
+		p.recordIndex[record.Number] = flight.ID
 	}
 }
 
@@ -618,9 +599,9 @@ func (p *postHandshake) newReliableFlight(category postHandshakeCategory, messag
 	}
 
 	return &reliablePostHandshakeFlight{
-		ID:      postHandshakeFlightID{Category: category, MessageSequence: sequence},
-		Packets: []*dtlsflight.Outbound{packet}, Epoch: packet.Epoch,
-		PendingFragments: make(map[postHandshakeFragment]struct{}), SentRecords: make(map[protocol.RecordNumber]struct{}),
+		ID:                 postHandshakeFlightID{Category: category, MessageSequence: sequence},
+		Packets:            []*dtlsflight.Outbound{packet},
+		Epoch:              packet.Epoch,
 		RetransmitInterval: p.initialRetransmitInterval,
 	}
 }
@@ -856,7 +837,9 @@ func (p *postHandshake) startFlight(ctx context.Context, conn Conn, flight *reli
 		return err
 	}
 	p.flights[flight.ID] = flight
-	p.registerTransmission(flight, result.TrackedRecords, true)
+	if result != nil {
+		p.registerTransmission(flight, result.TrackedRecords)
+	}
 	flight.NextRetransmit = time.Now().Add(flight.RetransmitInterval)
 
 	return nil
@@ -975,9 +958,11 @@ func (p *postHandshake) completePostHandshakeFlight(conn Conn, id postHandshakeF
 			completionErr = keyConn.CommitLocalKeyUpdate(flight.PendingWrite)
 		}
 	}
-	for number := range flight.SentRecords {
-		delete(p.recordIndex, number)
-	}
+	flight.ack.forEachRecord(func(number protocol.RecordNumber) {
+		if p.recordIndex[number] == id {
+			delete(p.recordIndex, number)
+		}
+	})
 	delete(p.flights, id)
 	p.retireTrafficKeys()
 	if id.Category == postHandshakeRequestConnectionID && p.cidRequest != nil {
@@ -1002,7 +987,7 @@ func (p *postHandshake) fail(err error) {
 		flight.Completion.complete(err)
 		delete(p.flights, id)
 	}
-	p.recordIndex = make(map[protocol.RecordNumber]postHandshakeRecord)
+	p.recordIndex = make(map[protocol.RecordNumber]postHandshakeFlightID)
 }
 
 func (p *postHandshake) retransmitPostHandshake(ctx context.Context, conn Conn, now time.Time, disableRetransmitBackoff bool) error {
@@ -1024,19 +1009,16 @@ func (p *postHandshake) retransmitPostHandshakeFlight(ctx context.Context, conn 
 		if !ok {
 			continue
 		}
-		packet.HandshakeFragmentOffsets = map[uint32]uint32{}
-		for fragment := range flight.PendingFragments {
-			if fragment.MessageSequence == message.Header.MessageSequence {
-				packet.HandshakeFragmentOffsets[fragment.Offset] = fragment.Length
-			}
-		}
+		packet.HandshakeFragmentOffsets = flight.ack.pendingForMessage(message.Header.MessageSequence)
 	}
 
 	result, err := conn.WritePackets(ctx, flight.Packets)
 	if err != nil {
 		return err
 	}
-	p.registerTransmission(flight, result.TrackedRecords, false)
+	if result != nil {
+		p.registerTransmission(flight, result.TrackedRecords)
+	}
 	if !disableRetransmitBackoff {
 		flight.RetransmitInterval *= 2
 		if flight.RetransmitInterval > 60*time.Second {
