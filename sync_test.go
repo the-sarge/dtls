@@ -8,8 +8,10 @@
 package dtls
 
 import (
+	"bytes"
 	"context"
 	"net"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"testing/synctest"
@@ -174,5 +176,238 @@ func TestClientHandshakeCompletesBeforeFinishedACK(t *testing.T) {
 		time.Sleep(4 * time.Second)
 		synctest.Wait()
 		require.Equal(t, acks, filtered.acks.Load(), "ACK must stop final-flight retransmission")
+	})
+}
+
+type heldDTLS12Record struct {
+	data []byte
+	addr net.Addr
+}
+
+type delayedDTLS12FinishedConn struct {
+	net.PacketConn
+
+	mu           sync.Mutex
+	held         []heldDTLS12Record
+	released     bool
+	discarded    bool
+	finishedHeld chan struct{}
+	heldOnce     sync.Once
+}
+
+func newDelayedDTLS12FinishedConn(conn net.PacketConn) *delayedDTLS12FinishedConn {
+	return &delayedDTLS12FinishedConn{
+		PacketConn:   conn,
+		finishedHeld: make(chan struct{}),
+	}
+}
+
+func (c *delayedDTLS12FinishedConn) WriteTo(data []byte, addr net.Addr) (int, error) {
+	c.mu.Lock()
+	passthrough := c.released || c.discarded
+	c.mu.Unlock()
+	if passthrough {
+		return c.PacketConn.WriteTo(data, addr)
+	}
+
+	records, err := recordlayer.UnpackDatagram(data, recordlayer.UnpackDatagramConfig{
+		TargetVersion: protocol.Version1_2,
+	})
+	if err != nil {
+		return 0, err
+	}
+
+	var forward []byte
+	var held [][]byte
+	for _, rec := range records {
+		parsed, parseErr := recordlayer.ParseRecord(rec, 0)
+		if parseErr != nil {
+			return 0, parseErr
+		}
+		if parsed.Epoch() == 1 && parsed.ContentType() == protocol.ContentTypeHandshake {
+			held = append(held, bytes.Clone(rec))
+		} else {
+			forward = append(forward, rec...)
+		}
+	}
+	if len(held) == 0 {
+		return c.PacketConn.WriteTo(data, addr)
+	}
+
+	// Preserve original non-Finished record bytes (such as a coalesced
+	// ChangeCipherSpec) and deliver them before signaling that Finished is held.
+	if len(forward) != 0 {
+		if _, err = c.PacketConn.WriteTo(forward, addr); err != nil {
+			return 0, err
+		}
+	}
+
+	c.mu.Lock()
+	if c.discarded {
+		c.mu.Unlock()
+
+		return len(data), nil
+	}
+	if c.released {
+		c.mu.Unlock()
+		for _, rec := range held {
+			if _, err = c.PacketConn.WriteTo(rec, addr); err != nil {
+				return 0, err
+			}
+		}
+
+		return len(data), nil
+	}
+	for _, rec := range held {
+		c.held = append(c.held, heldDTLS12Record{data: rec, addr: addr})
+	}
+	c.mu.Unlock()
+	c.heldOnce.Do(func() { close(c.finishedHeld) })
+
+	return len(data), nil
+}
+
+func (c *delayedDTLS12FinishedConn) releaseFinished() error {
+	c.mu.Lock()
+	if c.discarded {
+		c.mu.Unlock()
+
+		return nil
+	}
+	c.released = true
+	held := c.held
+	c.held = nil
+	c.mu.Unlock()
+
+	for _, rec := range held {
+		if _, err := c.PacketConn.WriteTo(rec.data, rec.addr); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+func (c *delayedDTLS12FinishedConn) discardHeld() {
+	c.mu.Lock()
+	c.discarded = true
+	c.held = nil
+	c.mu.Unlock()
+}
+
+func TestDTLS12EarlyReadOrder(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var wg sync.WaitGroup
+		defer wg.Wait()
+
+		certificate, err := selfsign.GenerateSelfSigned()
+		require.NoError(t, err)
+
+		clientTransport, serverTransport := packetPipe()
+		defer func() {
+			_ = clientTransport.Close()
+			_ = serverTransport.Close()
+		}()
+
+		filtered := newDelayedDTLS12FinishedConn(serverTransport)
+		defer filtered.discardHeld()
+
+		client, err := Client(
+			clientTransport,
+			clientTransport.RemoteAddr(),
+			WithInsecureSkipVerify(true),
+			WithMinVersion(protocol.Version1_2),
+			WithMaxVersion(protocol.Version1_2),
+		)
+		require.NoError(t, err)
+		defer func() { _ = client.Close() }()
+
+		server, err := Server(
+			filtered,
+			serverTransport.RemoteAddr(),
+			WithCertificates(certificate),
+			WithMinVersion(protocol.Version1_2),
+			WithMaxVersion(protocol.Version1_2),
+		)
+		require.NoError(t, err)
+		defer func() { _ = server.Close() }()
+
+		ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+		defer cancel()
+
+		deadline, ok := ctx.Deadline()
+		require.True(t, ok)
+		require.NoError(t, client.SetDeadline(deadline))
+		require.NoError(t, server.SetDeadline(deadline))
+
+		clientDone := make(chan error, 1)
+		serverDone := make(chan error, 1)
+		wg.Add(2)
+		go func() {
+			defer wg.Done()
+			clientDone <- client.HandshakeContext(ctx)
+		}()
+		go func() {
+			defer wg.Done()
+			serverDone <- server.HandshakeContext(ctx)
+		}()
+
+		select {
+		case err = <-serverDone:
+			require.NoError(t, err)
+		case <-ctx.Done():
+			require.NoError(t, ctx.Err())
+		}
+		select {
+		case <-filtered.finishedHeld:
+		case <-ctx.Done():
+			require.NoError(t, ctx.Err())
+		}
+
+		// Server has finished locally while its Finished record is still held.
+		// Send two distinct protected application records before releasing Finished.
+		_, err = server.Write([]byte("early-1"))
+		require.NoError(t, err)
+		_, err = server.Write([]byte("early-2"))
+		require.NoError(t, err)
+
+		synctest.Wait()
+
+		client.lock.RLock()
+		earlyLen := len(client.earlyData)
+		encryptedLen := len(client.encryptedPackets)
+		client.lock.RUnlock()
+		require.False(t, client.isHandshakeCompletedSuccessfully(), "expected client handshake incomplete while Finished is held")
+		require.Equal(t, 2, earlyLen, "expected both early records queued before Finished")
+		require.Zero(t, encryptedLen, "expected no early records left in encrypted queue")
+		require.Empty(t, client.decrypted, "expected established channel empty before Finished")
+
+		// Release Finished and complete establishment before sending the live record.
+		require.NoError(t, filtered.releaseFinished())
+		select {
+		case err = <-clientDone:
+			require.NoError(t, err)
+		case <-ctx.Done():
+			require.NoError(t, ctx.Err())
+		}
+
+		_, err = server.Write([]byte("established-3"))
+		require.NoError(t, err)
+
+		synctest.Wait()
+
+		client.lock.RLock()
+		earlyLen = len(client.earlyData)
+		client.lock.RUnlock()
+		require.Equal(t, 2, earlyLen, "expected both early records still queued before first Read")
+		require.Len(t, client.decrypted, 1, "expected one established record queued before first Read")
+
+		buf := make([]byte, 64)
+		for _, want := range []string{"early-1", "early-2", "established-3"} {
+			var n int
+			n, err = client.Read(buf)
+			require.NoError(t, err)
+			require.Equal(t, want, string(buf[:n]))
+		}
 	})
 }
