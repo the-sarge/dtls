@@ -973,7 +973,7 @@ func TestPostHandshakeACKMultiFlightWrongEpochAndLateDuplicate(t *testing.T) {
 	// Only the first flight completes and clears all of its routing entries.
 	_, firstStillActive := post.flights[firstID]
 	assert.False(t, firstStillActive)
-	<-firstCompletionCtx.Done()
+	require.ErrorIs(t, firstCompletionCtx.Err(), context.Canceled)
 	require.NoError(t, firstCompletion.result())
 	assert.Equal(t, 1, conn.commits)
 	assert.Equal(t, dtlsflight13.EpochApplication+1, state.LocalEpoch())

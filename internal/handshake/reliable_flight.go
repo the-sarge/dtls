@@ -117,6 +117,11 @@ func acknowledgeFragments(pending map[SentHandshakeFragment]struct{}, ack SentHa
 	if len(pending) == 0 {
 		return false
 	}
+	if _, ok := pending[ack]; ok {
+		delete(pending, ack)
+
+		return true
+	}
 	changed := false
 	var added []SentHandshakeFragment
 	for fragment := range pending {
