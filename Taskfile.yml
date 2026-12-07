@@ -50,15 +50,12 @@ tasks:
 
   preflight:
     desc: Full local certification with head/base receipt
+    env:
+      PREFLIGHT_BASE_REF: '{{.BASE_REF}}'
+      PREFLIGHT_CI_BASE_SHA: '{{.CI_BASE_SHA}}'
     cmds:
       - |
-        base_ref='{{.BASE_REF}}'
-        if [ -z "$base_ref" ]; then
-          base_ref='{{.CI_BASE_SHA}}'
-        fi
-        if [ -z "$base_ref" ]; then
-          base_ref="${CI_BASE_SHA:-origin/main}"
-        fi
+        base_ref="${PREFLIGHT_BASE_REF:-${PREFLIGHT_CI_BASE_SHA:-${CI_BASE_SHA:-origin/main}}}"
         base_sha="$(git rev-parse --verify "${base_ref}^{commit}")"
         CI_BASE_SHA="$base_sha" task deep-check
         git status --short --branch
