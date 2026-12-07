@@ -11,8 +11,10 @@ import (
 	"fmt"
 	"testing"
 
-	dtlserrors "github.com/pion/dtls/v4/internal/errors"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	dtlserrors "github.com/pion/dtls/v4/internal/errors"
 )
 
 func mustHexDecode(t *testing.T, s string) []byte {
@@ -248,15 +250,15 @@ func TestRFC3610Vectors(t *testing.T) {
 		},
 	}
 
-	assert.Equal(t, 24, len(cases))
+	assert.Len(t, cases, 24)
 
 	for idx, testCase := range cases {
 		t.Run(fmt.Sprintf("packet vector #%d", idx+1), func(t *testing.T) {
 			blk, err := aes.NewCipher(testCase.AESKey)
-			assert.NoError(t, err, "could not initialize AES block cipher from key")
+			require.NoError(t, err, "could not initialize AES block cipher from key")
 
 			lccm, err := NewCCM(blk, testCase.M, len(testCase.Nonce))
-			assert.NoError(t, err, "could not create CCM")
+			require.NoError(t, err, "could not create CCM")
 
 			t.Run("seal", func(t *testing.T) {
 				var dst []byte
@@ -267,7 +269,7 @@ func TestRFC3610Vectors(t *testing.T) {
 			t.Run("open", func(t *testing.T) {
 				var dst []byte
 				dst, err = lccm.Open(dst, testCase.Nonce, testCase.CipherText[testCase.ClearHeaderOctets:], testCase.CipherText[:testCase.ClearHeaderOctets])
-				assert.NoError(t, err)
+				require.NoError(t, err)
 				assert.Equal(t, testCase.Data[testCase.ClearHeaderOctets:], dst)
 			})
 		})
@@ -288,7 +290,7 @@ func TestNewCCMError(t *testing.T) {
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
 			blk, err := aes.NewCipher(c.AESKey)
-			assert.NoError(t, err, "could not initialize AES block cipher from key")
+			require.NoError(t, err, "could not initialize AES block cipher from key")
 
 			_, err = NewCCM(blk, c.M, len(c.Nonce))
 			assert.ErrorIs(t, err, c.err)
@@ -312,10 +314,10 @@ func TestSealError(t *testing.T) {
 	}
 
 	blk, err := aes.NewCipher(aesKey1to12(t))
-	assert.NoError(t, err)
+	require.NoError(t, err)
 
 	lccm, err := NewCCM(blk, 8, 13)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 
 	for name, testCase := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -340,10 +342,10 @@ func TestOpenError(t *testing.T) {
 	}
 
 	blk, err := aes.NewCipher(aesKey1to12(t))
-	assert.NoError(t, err, "could not initialize AES block cipher from key")
+	require.NoError(t, err, "could not initialize AES block cipher from key")
 
 	lccm, err := NewCCM(blk, 8, 13)
-	assert.NoError(t, err, "could not create CCM")
+	require.NoError(t, err, "could not create CCM")
 
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -371,10 +373,10 @@ func TestLongAdditionalData(t *testing.T) {
 	}
 
 	blk, err := aes.NewCipher(mustHexDecode(t, "404142434445464748494a4b4c4d4e4f"))
-	assert.NoError(t, err)
+	require.NoError(t, err)
 
 	lccm, err := NewCCM(blk, 14, 13)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 
 	nonce := mustHexDecode(t, "101112131415161718191a1b1c")
 	plaintext := mustHexDecode(t, "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f")
@@ -390,7 +392,7 @@ func TestLongAdditionalData(t *testing.T) {
 			assert.Equal(t, ciphertext, lccm.Seal(nil, nonce, plaintext, adata))
 
 			opened, err := lccm.Open(nil, nonce, ciphertext, adata)
-			assert.NoError(t, err)
+			require.NoError(t, err)
 			assert.Equal(t, plaintext, opened)
 		})
 	}

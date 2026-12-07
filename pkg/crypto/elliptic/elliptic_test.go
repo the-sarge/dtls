@@ -6,9 +6,10 @@ package elliptic
 import (
 	"testing"
 
-	dtlserrors "github.com/pion/dtls/v4/internal/errors"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	dtlserrors "github.com/pion/dtls/v4/internal/errors"
 )
 
 func TestString(t *testing.T) {

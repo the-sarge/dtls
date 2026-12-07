@@ -13,7 +13,7 @@ import (
 // and port for session association.
 //
 // https://tools.ietf.org/html/rfc9146
-type ConnectionID struct {
+type ConnectionID struct { //nolint:recvcheck // Value receivers preserve exported interface satisfaction alongside pointer Unmarshal.
 	// A zero-length connection ID indicates for a client or server that
 	// negotiated connection IDs from the peer will be sent but there is no need
 	// to respond with one

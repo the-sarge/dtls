@@ -268,8 +268,8 @@ func (s *State) serialize() (*serializedState, error) {
 		ExporterMasterSecret:  s.exporterMasterSecret,
 		KeyUsage:              s.KeyUsage,
 		Version:               version,
-		LocalEpoch:            uint16(localEpoch),  //nolint:gosec // Checked before serialization.
-		RemoteEpoch:           uint16(remoteEpoch), //nolint:gosec // Checked before serialization.
+		LocalEpoch:            uint16(localEpoch),
+		RemoteEpoch:           uint16(remoteEpoch),
 		CipherSuiteID:         uint16(s.CipherSuiteID),
 		MasterSecret:          s.masterSecret,
 		SequenceNumber:        s.sequenceNumber,

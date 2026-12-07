@@ -15,7 +15,7 @@ import (
 const serverNameTypeDNSHostName = 0
 
 // ServerNameOffer is the ClientHello server_name payload.
-type ServerNameOffer struct {
+type ServerNameOffer struct { //nolint:recvcheck // Value receivers preserve exported interface satisfaction alongside pointer Unmarshal.
 	ServerName string
 }
 
@@ -83,7 +83,7 @@ func parseServerNameList(data []byte) (string, error) {
 }
 
 // ServerNameAck is the empty server acknowledgement payload.
-type ServerNameAck struct{}
+type ServerNameAck struct{} //nolint:recvcheck // Value receivers preserve exported interface satisfaction alongside pointer Unmarshal.
 
 func (ServerNameAck) ExtensionType() Type              { return TypeServerName }
 func (ServerNameAck) MarshalSize() int                 { return 0 }
@@ -91,7 +91,7 @@ func (ServerNameAck) MarshalData() ([]byte, error)     { return []byte{}, nil }
 func (*ServerNameAck) UnmarshalData(data []byte) error { return requireEmptyPayload(data) }
 
 // ALPNOffer is the ClientHello application_layer_protocol_negotiation payload.
-type ALPNOffer struct {
+type ALPNOffer struct { //nolint:recvcheck // Value receivers preserve exported interface satisfaction alongside pointer Unmarshal.
 	Protocols []string
 }
 
@@ -111,7 +111,7 @@ func (a *ALPNOffer) UnmarshalData(data []byte) error {
 }
 
 // ALPNSelection is the server's single selected ALPN protocol.
-type ALPNSelection struct {
+type ALPNSelection struct { //nolint:recvcheck // Value receivers preserve exported interface satisfaction alongside pointer Unmarshal.
 	Protocol string
 }
 
@@ -183,7 +183,7 @@ func unmarshalALPNProtocols(data []byte) ([]string, error) {
 }
 
 // SRTPOffer is the ClientHello use_srtp payload.
-type SRTPOffer struct {
+type SRTPOffer struct { //nolint:recvcheck // Value receivers preserve exported interface satisfaction alongside pointer Unmarshal.
 	ProtectionProfiles  []SRTPProtectionProfile
 	MasterKeyIdentifier []byte
 }
@@ -208,7 +208,7 @@ func (s *SRTPOffer) UnmarshalData(data []byte) error {
 }
 
 // SRTPSelection is the server's single selected SRTP profile.
-type SRTPSelection struct {
+type SRTPSelection struct { //nolint:recvcheck // Value receivers preserve exported interface satisfaction alongside pointer Unmarshal.
 	ProtectionProfile   SRTPProtectionProfile
 	MasterKeyIdentifier []byte
 }
@@ -271,7 +271,7 @@ func unmarshalSRTPPayload(data []byte) ([]SRTPProtectionProfile, []byte, error) 
 }
 
 // SupportedGroups is the supported_groups payload.
-type SupportedGroups struct {
+type SupportedGroups struct { //nolint:recvcheck // Value receivers preserve exported interface satisfaction alongside pointer Unmarshal.
 	Groups []elliptic.Curve
 }
 
@@ -305,7 +305,7 @@ func (s *SupportedGroups) UnmarshalData(data []byte) error {
 
 // SignatureAlgorithms is the signature_algorithms payload. Scheme values are
 // kept as wire identifiers so unknown values are not discarded by framing.
-type SignatureAlgorithms struct {
+type SignatureAlgorithms struct { //nolint:recvcheck // Value receivers preserve exported interface satisfaction alongside pointer Unmarshal.
 	Schemes []uint16
 }
 
@@ -322,7 +322,7 @@ func (s *SignatureAlgorithms) UnmarshalData(data []byte) error {
 }
 
 // CertificateSignatureAlgorithms is the signature_algorithms_cert payload.
-type CertificateSignatureAlgorithms struct {
+type CertificateSignatureAlgorithms struct { //nolint:recvcheck // Value receivers preserve exported interface satisfaction alongside pointer Unmarshal.
 	Schemes []uint16
 }
 

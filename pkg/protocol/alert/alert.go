@@ -168,7 +168,7 @@ func (d Description) extensionName() string {
 // https://tools.ietf.org/html/rfc5246#section-7.2
 //
 //nolint:errname // Alert is the protocol-defined name.
-type Alert struct {
+type Alert struct { //nolint:recvcheck // Value receivers preserve exported interface satisfaction alongside pointer Unmarshal.
 	Level       Level
 	Description Description
 }

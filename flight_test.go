@@ -19,6 +19,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/pion/logging"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	"github.com/pion/dtls/v4/internal/ciphersuite"
 	dtlsconfig "github.com/pion/dtls/v4/internal/config"
 	dtlserrors "github.com/pion/dtls/v4/internal/errors"
@@ -45,9 +49,6 @@ import (
 	extension13 "github.com/pion/dtls/v4/pkg/protocol/extension/dtls13"
 	"github.com/pion/dtls/v4/pkg/protocol/handshake"
 	handshake13 "github.com/pion/dtls/v4/pkg/protocol/handshake/dtls13"
-	"github.com/pion/logging"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 func testTrafficProtectionInitialized(state *dtlsstate.State13, epoch uint64) bool {
@@ -63,7 +64,6 @@ func testTrafficProtectionInitialized(state *dtlsstate.State13, epoch uint64) bo
 const tlsHandshakeHeaderLength13 = 4
 
 var (
-	//nolint:gochecknoglobals
 	testCurves13                            = []elliptic.Curve{elliptic.X25519, elliptic.P256, elliptic.P384}
 	errFlight13ConnectionCallbackRejected   = errors.New("connection callback rejected")
 	errFlight13ServerIdentityCallbackReject = errors.New("identity callback rejected")
@@ -1405,7 +1405,7 @@ func TestFlight13_3ParseRejectsWrongServerName(t *testing.T) {
 
 	require.ErrorIs(t, err, dtlserrors.ErrCertificateVerificationFailed)
 	var hostnameErr x509.HostnameError
-	assert.True(t, errors.As(err, &hostnameErr))
+	require.ErrorAs(t, err, &hostnameErr)
 	require.NotNil(t, dtlsAlert)
 	assert.Equal(t, alert.Fatal, dtlsAlert.Level)
 	assert.Equal(t, alert.BadCertificate, dtlsAlert.Description)
@@ -2205,7 +2205,7 @@ func TestFlight13_4Generate(t *testing.T) {
 					require.Nil(t, certificateRequest, "server flight contains multiple CertificateRequest messages")
 					certificateRequest = request
 					assert.Equal(t, dtlsflight13.EpochHandshake, pkt.Epoch)
-					assert.True(t, pkt.Protection == dtlsflight.ProtectionCiphertext)
+					assert.Equal(t, dtlsflight.ProtectionCiphertext, pkt.Protection)
 				}
 
 				if !test.wantRequest {
@@ -2244,7 +2244,7 @@ func TestFlight13_4Generate(t *testing.T) {
 		require.Nil(t, dtlsAlert)
 		require.Len(t, pkts, 5)
 		assert.Equal(t, uint64(0), pkts[0].Epoch)
-		assert.False(t, pkts[0].Protection == dtlsflight.ProtectionCiphertext)
+		assert.NotEqual(t, dtlsflight.ProtectionCiphertext, pkts[0].Protection)
 
 		serverHelloHandshake, ok := pkts[0].Content.(*handshake.Handshake)
 		require.True(t, ok)
@@ -2267,7 +2267,7 @@ func TestFlight13_4Generate(t *testing.T) {
 		encryptedExtensionsHandshake, ok := pkts[1].Content.(*handshake.Handshake)
 		require.True(t, ok)
 		assert.Equal(t, dtlsflight13.EpochHandshake, pkts[1].Epoch)
-		assert.True(t, pkts[1].Protection == dtlsflight.ProtectionCiphertext)
+		assert.Equal(t, dtlsflight.ProtectionCiphertext, pkts[1].Protection)
 		encryptedExtensions, ok := encryptedExtensionsHandshake.Message.(*handshake.MessageEncryptedExtensions)
 		require.True(t, ok)
 		assert.Empty(t, encryptedExtensions.Extensions)
@@ -2275,7 +2275,7 @@ func TestFlight13_4Generate(t *testing.T) {
 		certificateHandshake, ok := pkts[2].Content.(*handshake.Handshake)
 		require.True(t, ok)
 		assert.Equal(t, dtlsflight13.EpochHandshake, pkts[2].Epoch)
-		assert.True(t, pkts[2].Protection == dtlsflight.ProtectionCiphertext)
+		assert.Equal(t, dtlsflight.ProtectionCiphertext, pkts[2].Protection)
 		certificateMessage, ok := certificateHandshake.Message.(*handshake13.MessageCertificate)
 		require.True(t, ok)
 		assert.Empty(t, certificateMessage.CertificateRequestContext)
@@ -2284,7 +2284,7 @@ func TestFlight13_4Generate(t *testing.T) {
 		certificateVerifyHandshake, ok := pkts[3].Content.(*handshake.Handshake)
 		require.True(t, ok)
 		assert.Equal(t, dtlsflight13.EpochHandshake, pkts[3].Epoch)
-		assert.True(t, pkts[3].Protection == dtlsflight.ProtectionCiphertext)
+		assert.Equal(t, dtlsflight.ProtectionCiphertext, pkts[3].Protection)
 		certificateVerify, ok := certificateVerifyHandshake.Message.(*handshake.MessageCertificateVerify)
 		require.True(t, ok)
 		assert.Empty(t, certificateVerify.Signature)
@@ -2293,7 +2293,7 @@ func TestFlight13_4Generate(t *testing.T) {
 		finishedHandshake, ok := pkts[4].Content.(*handshake.Handshake)
 		require.True(t, ok)
 		assert.Equal(t, dtlsflight13.EpochHandshake, pkts[4].Epoch)
-		assert.True(t, pkts[4].Protection == dtlsflight.ProtectionCiphertext)
+		assert.Equal(t, dtlsflight.ProtectionCiphertext, pkts[4].Protection)
 		_, ok = finishedHandshake.Message.(*handshake.MessageFinished)
 		require.True(t, ok)
 	})
@@ -2602,8 +2602,9 @@ func assertConnectionIDs(t *testing.T, state *dtlsstate.State13, localCID, remot
 	}
 	assertConnectionIDValue(t, localCID, state.LocalConnectionIDForInboundRecords())
 	assert.Equal(t, len(localCID), state.CID.Receive.Length)
-	assert.Equal(t, len(localCID) > 0, state.CID.Receive.Expected)
-	assert.Equal(t, len(localCID) > 0, state.CID.Receive.CanSendNewConnectionID)
+	wantReceiveCID := len(localCID) > 0
+	assert.Equal(t, wantReceiveCID, state.CID.Receive.Expected)
+	assert.Equal(t, wantReceiveCID, state.CID.Receive.CanSendNewConnectionID)
 	assert.Equal(t, len(remoteCID) > 0, state.CID.Send.UseCID)
 	assertConnectionIDValue(t, remoteCID, state.CID.Send.Active)
 }
@@ -2755,7 +2756,7 @@ func TestFlight13_1GenerateRejectsConnectionIDLength(t *testing.T) {
 	}
 }
 
-func TestFlight13_3GenerateConnectionIDOffer(t *testing.T) { //nolint:cyclop // Compact scenario table.
+func TestFlight13_3GenerateConnectionIDOffer(t *testing.T) {
 	tests := map[string]struct {
 		generated, expected  []byte
 		retryCIDs            [][]byte
@@ -2891,7 +2892,7 @@ func TestFlight13_2ParseConnectionIDOffer(t *testing.T) {
 	}
 }
 
-func TestFlight13_4GenerateNegotiatesConnectionIDs(t *testing.T) { //nolint:cyclop // Compact scenario matrix.
+func TestFlight13_4GenerateNegotiatesConnectionIDs(t *testing.T) {
 	tests := connectionIDNegotiationCases()
 	tests["NoClientOffer"] = connectionIDNegotiationCase{serverCIDs: [][]byte{{0x10}}}
 	tests["InvalidServerCID"] = connectionIDNegotiationCase{clientOffers: true, serverCIDs: [][]byte{make([]byte, 256)}}

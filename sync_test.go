@@ -15,13 +15,14 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	dtlsstate "github.com/pion/dtls/v4/internal/state"
 	"github.com/pion/dtls/v4/pkg/crypto/selfsign"
 	"github.com/pion/dtls/v4/pkg/protocol"
 	"github.com/pion/dtls/v4/pkg/protocol/extension"
 	"github.com/pion/dtls/v4/pkg/protocol/recordlayer"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 // Assert that a DTLS Server only responds with RenegotiationInfo if a ClientHello contained that
@@ -68,7 +69,7 @@ func TestApplicationDataQueueLimited(t *testing.T) {
 
 		time.Sleep(50 * time.Millisecond)
 
-		assert.NoError(t, sendClientHello([]byte{}, ca, 0, extensions))
+		require.NoError(t, sendClientHello([]byte{}, ca, 0, extensions))
 
 		time.Sleep(50 * time.Millisecond)
 
@@ -81,15 +82,15 @@ func TestApplicationDataQueueLimited(t *testing.T) {
 			}, &protocol.ApplicationData{
 				Data: []byte{1, 2, 3, 4},
 			})
-			assert.NoError(t, err)
+			require.NoError(t, err)
 			_, err = ca.Write(packet)
-			assert.NoError(t, err)
+			require.NoError(t, err)
 			if i%100 == 0 {
 				time.Sleep(10 * time.Millisecond)
 			}
 		}
 		time.Sleep(1 * time.Second)
-		assert.NoError(t, ca.Close())
+		require.NoError(t, ca.Close())
 		<-done
 		synctest.Wait()
 	})

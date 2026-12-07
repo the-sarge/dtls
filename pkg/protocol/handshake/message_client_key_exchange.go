@@ -18,7 +18,7 @@ import (
 // the same premaster secret.
 //
 // https://tools.ietf.org/html/rfc5246#section-7.4.7
-type MessageClientKeyExchange struct {
+type MessageClientKeyExchange struct { //nolint:recvcheck // Value receivers preserve exported interface satisfaction alongside pointer Unmarshal.
 	IdentityHint []byte
 	PublicKey    []byte
 

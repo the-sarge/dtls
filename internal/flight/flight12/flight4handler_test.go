@@ -9,6 +9,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/pion/transport/v5/test"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	"github.com/pion/dtls/v4/internal/ciphersuite"
 	dtlsconfig "github.com/pion/dtls/v4/internal/config"
 	dtlserrors "github.com/pion/dtls/v4/internal/errors"
@@ -19,8 +23,6 @@ import (
 	"github.com/pion/dtls/v4/pkg/crypto/signaturehash"
 	"github.com/pion/dtls/v4/pkg/protocol/handshake"
 	handshake12 "github.com/pion/dtls/v4/pkg/protocol/handshake/dtls12"
-	"github.com/pion/transport/v5/test"
-	"github.com/stretchr/testify/assert"
 )
 
 type flight4TestMockFlightConn struct{}
@@ -129,7 +131,7 @@ func TestFlight4_CertificateRequestHook(t *testing.T) {
 	defer report()
 
 	localKeypair, err := elliptic.GenerateKeypair(elliptic.P256)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 
 	mockConn := &flight4TestMockFlightConn{}
 	state := newTestState12()
@@ -137,7 +139,7 @@ func TestFlight4_CertificateRequestHook(t *testing.T) {
 	state.LocalKeypair = localKeypair
 
 	cert, err := selfsign.GenerateSelfSignedWithDNS("localhost")
-	assert.NoError(t, err)
+	require.NoError(t, err)
 
 	cfg := &dtlsconfig.HandshakeConfig{
 		LocalCertificates:     []tls.Certificate{cert},
@@ -153,7 +155,7 @@ func TestFlight4_CertificateRequestHook(t *testing.T) {
 	}
 
 	pkts, _, err := generateForTest(t, Flight4, mockConn, state, nil, cfg)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 
 	for _, p := range pkts {
 		if h, ok := p.Content.(*handshake.Handshake); ok {

@@ -80,8 +80,6 @@ type extensionPayloadFactory func() extensionPayloadValue
 // it MUST abort the handshake with an 'illegal_parameter' alert."
 //
 // https://www.rfc-editor.org/rfc/rfc9846#section-4.3
-//
-//nolint:gochecknoglobals
 var extensionRegistry = map[extension.Type]map[Context]extensionPayloadFactory{
 	extension.TypeServerName: {
 		ContextClientHello:         func() extensionPayloadValue { return &extension.ServerNameOffer{} },

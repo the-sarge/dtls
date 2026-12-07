@@ -11,22 +11,23 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	dtlsconfig "github.com/pion/dtls/v4/internal/config"
 	"github.com/pion/dtls/v4/pkg/crypto/selfsign"
 	"github.com/pion/dtls/v4/pkg/protocol"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 func TestGetCertificate(t *testing.T) {
 	certificateWildcard, err := selfsign.GenerateSelfSignedWithDNS("*.test.test")
-	assert.NoError(t, err)
+	require.NoError(t, err)
 
 	certificateTest, err := selfsign.GenerateSelfSignedWithDNS("test.test", "www.test.test", "pop.test.test")
-	assert.NoError(t, err)
+	require.NoError(t, err)
 
 	certificateRandom, err := selfsign.GenerateSelfSigned()
-	assert.NoError(t, err)
+	require.NoError(t, err)
 
 	testCases := []struct {
 		localCertificates   []tls.Certificate
@@ -57,7 +58,7 @@ func TestGetCertificate(t *testing.T) {
 				LocalGetCertificate: getCertificate,
 			}
 			cert, err := cfg.GetCertificate(&dtlsconfig.ClientHelloInfo{ServerName: test.serverName})
-			assert.NoError(t, err)
+			require.NoError(t, err)
 			assert.Equal(t, test.expectedCertificate.Leaf, cert.Leaf, "Certificate Leaf should match expected")
 		})
 	}

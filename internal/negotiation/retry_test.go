@@ -7,6 +7,9 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	dtlserrors "github.com/pion/dtls/v4/internal/errors"
 	"github.com/pion/dtls/v4/pkg/crypto/elliptic"
 	"github.com/pion/dtls/v4/pkg/protocol"
@@ -14,8 +17,6 @@ import (
 	"github.com/pion/dtls/v4/pkg/protocol/extension"
 	extension13 "github.com/pion/dtls/v4/pkg/protocol/extension/dtls13"
 	"github.com/pion/dtls/v4/pkg/protocol/handshake"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 const secondUnknownExtensionType extension.Type = 0xfefd
@@ -121,9 +122,9 @@ func TestValidateHelloRetryRequest13(t *testing.T) {
 		"cookie only":                {hrr: helloRetryRequest13ForTest(0x1301, nil, []byte("cookie"))},
 		"selected group only":        {hrr: helloRetryRequest13ForTest(0x1301, &selected, nil)},
 		"unoffered cipher suite":     {hrr: helloRetryRequest13ForTest(0x1303, nil, []byte("cookie")), wantError: true},
-		"unsupported selected group": {hrr: helloRetryRequest13ForTest(0x1301, ptrRetryGroup(elliptic.P384), nil), wantError: true},
+		"unsupported selected group": {hrr: helloRetryRequest13ForTest(0x1301, new(elliptic.P384), nil), wantError: true},
 		"group already shared": {
-			hrr: helloRetryRequest13ForTest(0x1301, ptrRetryGroup(elliptic.P256), nil), wantError: true,
+			hrr: helloRetryRequest13ForTest(0x1301, new(elliptic.P256), nil), wantError: true,
 		},
 		"no effect": {hrr: helloRetryRequest13ForTest(0x1301, nil, nil), wantError: true},
 	} {
@@ -141,8 +142,6 @@ func TestValidateHelloRetryRequest13(t *testing.T) {
 		})
 	}
 }
-
-func ptrRetryGroup(group elliptic.Curve) *elliptic.Curve { return &group }
 
 func TestValidateClientHelloRetryMatrix(t *testing.T) {
 	initial := snapshotClientHelloForRetryTest(t, retryClientHelloForTest(true))

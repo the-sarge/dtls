@@ -18,9 +18,11 @@ import (
 	"testing"
 	"time"
 
-	dtlsnet "github.com/pion/dtls/v4/pkg/net"
 	"github.com/pion/transport/v5/test"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	dtlsnet "github.com/pion/dtls/v4/pkg/net"
 )
 
 var (
@@ -67,7 +69,7 @@ func stressDuplex(t *testing.T) {
 	t.Helper()
 
 	listener, ca, cb, err := pipe()
-	assert.NoError(t, err)
+	require.NoError(t, err)
 
 	defer func() {
 		assert.NoError(t, ca.Close())
@@ -114,14 +116,14 @@ func TestListenerCloseUnaccepted(t *testing.T) {
 
 	network, addr := getConfig()
 	listener, err := listenAddr(network, addr, WithBacklog(backlog))
-	assert.NoError(t, err)
+	require.NoError(t, err)
 
 	for i := range backlog {
 		aAddr, ok := listener.Addr().(*net.UDPAddr)
 		assert.True(t, ok)
 		conn, dErr := net.DialUDP(network, nil, aAddr)
 		if dErr != nil {
-			assert.Fail(t, "dial failed: %v", dErr)
+			assert.Failf(t, "dial failed", "%v", dErr)
 
 			continue
 		}
@@ -165,39 +167,36 @@ func TestListenerAcceptFilter(t *testing.T) {
 			listener, err := listenAddr(network, addr, WithAcceptFilter(func(pkt []byte) bool {
 				return pkt[0] == 0xAA
 			}))
-			assert.NoError(t, err)
+			require.NoError(t, err)
 
 			var wgAcceptLoop sync.WaitGroup
-			wgAcceptLoop.Add(1)
 			defer func() {
-				assert.NoError(t, listener.Close())
+				closeErr := listener.Close()
 				wgAcceptLoop.Wait()
+				require.NoError(t, closeErr)
 			}()
 			aAddr, ok := listener.Addr().(*net.UDPAddr)
 			assert.True(t, ok)
 			conn, err := net.DialUDP(network, nil, aAddr)
-			assert.NoError(t, err)
-
-			_, err = conn.Write(testCase.packet)
-			assert.NoError(t, err)
-
+			require.NoError(t, err)
 			defer func() {
 				assert.NoError(t, conn.Close())
 			}()
 
-			chAccepted := make(chan struct{})
-			go func() {
-				defer wgAcceptLoop.Done()
+			_, err = conn.Write(testCase.packet)
+			require.NoError(t, err)
 
-				conn, _, aArr := listener.Accept()
+			chAccepted := make(chan struct{})
+			wgAcceptLoop.Go(func() {
+				acceptedConn, _, aArr := listener.Accept()
 				if aArr != nil {
 					assert.ErrorIs(t, aArr, ErrClosedListener)
 
 					return
 				}
 				close(chAccepted)
-				assert.NoError(t, conn.Close())
-			}()
+				assert.NoError(t, acceptedConn.Close())
+			})
 
 			var accepted bool
 			select {
@@ -224,14 +223,23 @@ func TestListenerConcurrent(t *testing.T) {
 
 	network, addr := getConfig()
 	listener, err := listenAddr(network, addr, WithBacklog(backlog))
-	assert.NoError(t, err)
+	require.NoError(t, err)
+
+	var wg sync.WaitGroup
+	listenerClosed := false
+	defer func() {
+		if !listenerClosed {
+			_ = listener.Close()
+		}
+		wg.Wait()
+	}()
 
 	for i := range backlog + 1 {
 		addr, ok := listener.Addr().(*net.UDPAddr)
 		assert.True(t, ok)
 		conn, dErr := net.DialUDP(network, nil, addr)
 		if dErr != nil {
-			assert.Fail(t, "Failed to dial UDP: %v", dErr)
+			assert.Failf(t, "Failed to dial UDP", "%v", dErr)
 
 			continue
 		}
@@ -245,32 +253,37 @@ func TestListenerConcurrent(t *testing.T) {
 	for i := range backlog {
 		conn, _, lErr := listener.Accept()
 		if lErr != nil {
-			assert.Fail(t, "Failed to accept connection: %v", lErr)
+			assert.Failf(t, "Failed to accept connection", "%v", lErr)
 
 			continue
 		}
+		connClosed := false
+		defer func() {
+			if !connClosed {
+				_ = conn.Close()
+			}
+		}()
 		b := make([]byte, 1)
 		n, _, lErr := conn.ReadFrom(b)
-		assert.NoError(t, lErr)
-		assert.Equal(t, b[:n], []byte{byte(i)})
-		assert.NoError(t, conn.Close())
+		require.NoError(t, lErr)
+		assert.Equal(t, []byte{byte(i)}, b[:n])
+		connClosed = true
+		require.NoError(t, conn.Close())
 	}
 
-	var wg sync.WaitGroup
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
+	wg.Go(func() {
 		conn, _, lErr := listener.Accept()
-		assert.ErrorIs(t, lErr, ErrClosedListener)
+		assert.ErrorIs(t, lErr, ErrClosedListener) //nolint:testifylint // Runs in a wg.Go goroutine where require.FailNow is unsafe.
 		if lErr == nil {
 			assert.NoError(t, conn.Close())
 		}
-	}()
+	})
 
 	time.Sleep(100 * time.Millisecond) // Last Accept should be discarded
-	assert.NoError(t, listener.Close())
-
+	listenerClosed = true
+	closeErr := listener.Close()
 	wg.Wait()
+	require.NoError(t, closeErr)
 }
 
 func pipe() (dtlsnet.PacketListener, net.PacketConn, *net.UDPConn, error) {
@@ -354,7 +367,7 @@ func TestConnClose(t *testing.T) {
 		defer report()
 
 		udpListener, ca, cb, errPipe := pipe()
-		assert.NoError(t, errPipe)
+		require.NoError(t, errPipe)
 
 		// Close l.pConn to inject error.
 		listener, ok := udpListener.(*listener)
@@ -370,7 +383,7 @@ func TestConnClose(t *testing.T) {
 		defer report()
 
 		l, ca, cb, errPipe := pipe()
-		assert.NoError(t, errPipe)
+		require.NoError(t, errPipe)
 
 		// Close l.pConn to inject error.
 		listener, ok := l.(*listener)
@@ -390,7 +403,7 @@ func TestConnClose(t *testing.T) {
 		defer report()
 
 		listener, ca, cb, errPipe := pipe()
-		assert.NoError(t, errPipe)
+		require.NoError(t, errPipe)
 
 		errC := make(chan error, 1)
 		go func() {
@@ -401,17 +414,17 @@ func TestConnClose(t *testing.T) {
 			errC <- err
 		}()
 
-		assert.NoError(t, ca.Close()) // Trigger Read cancellation.
+		require.NoError(t, ca.Close()) // Trigger Read cancellation.
 
 		// Main test condition, Read should return
 		// after ca.Close() by closing the buffer.
-		assert.ErrorIs(t, <-errC, io.EOF)
+		require.ErrorIs(t, <-errC, io.EOF)
 		assert.NoError(t, cb.Close())
 		assert.NoError(t, listener.Close())
 	})
 }
 
-func TestListenerCustomConnIDs(t *testing.T) { //nolint:cyclop
+func TestListenerCustomConnIDs(t *testing.T) {
 	const helloPayload, setPayload = "hello", "set"
 	const serverCount, clientCount = 5, 20
 	// Limit runtime in case of deadlocks.
@@ -442,25 +455,23 @@ func TestListenerCustomConnIDs(t *testing.T) { //nolint:cyclop
 			return fmt.Sprint(p.ID), true
 		}),
 	)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 
 	var clientWg sync.WaitGroup
 	var phaseOne [5]chan struct{}
 	for i := range phaseOne {
-		phaseOne[i] = make(chan struct{}) //nolint:gosec // not out of range access.
+		phaseOne[i] = make(chan struct{})
 	}
 	var serverWg sync.WaitGroup
 	clientMap := map[string]struct{}{}
 	var clientMapMu sync.Mutex
 	// Start servers.
 	for range serverCount {
-		serverWg.Add(1)
-		go func() {
-			defer serverWg.Done()
+		serverWg.Go(func() {
 			// The first payload from the accepted connection should inform
 			// which connection this server is.
 			conn, _, err := listener.Accept()
-			assert.NoError(t, err)
+			assert.NoError(t, err) //nolint:testifylint // Runs in a wg.Go goroutine where require.FailNow is unsafe.
 
 			buf := make([]byte, 100)
 			n, raddr, rErr := conn.ReadFrom(buf)
@@ -477,17 +488,17 @@ func TestListenerCustomConnIDs(t *testing.T) { //nolint:cyclop
 			// Register the connection ID before advertising it to the peer.
 			packetConn, ok := conn.(*PacketConn)
 			assert.True(t, ok)
-			assert.NoError(t, packetConn.RegisterCID(fmt.Append(nil, connID)))
+			assert.NoError(t, packetConn.RegisterCID(fmt.Append(nil, connID))) //nolint:testifylint // Runs in a wg.Go goroutine where require.FailNow is unsafe.
 
 			// Send set message to advertise the registered ID.
 			buf, err = json.Marshal(&pkt{
 				ID:      connID,
 				Payload: setPayload,
 			})
-			assert.NoError(t, err)
+			assert.NoError(t, err) //nolint:testifylint // Runs in a wg.Go goroutine where require.FailNow is unsafe.
 
 			_, wErr := conn.WriteTo(buf, raddr)
-			assert.NoError(t, wErr)
+			assert.NoError(t, wErr) //nolint:testifylint // Runs in a wg.Go goroutine where require.FailNow is unsafe.
 
 			// Signal to the corresponding clients that connection ID has been
 			// set.
@@ -511,7 +522,7 @@ func TestListenerCustomConnIDs(t *testing.T) { //nolint:cyclop
 				clientMapMu.Unlock()
 			}
 			assert.NoError(t, conn.Close())
-		}()
+		})
 	}
 
 	// Start a client per server to send initial "hello" message and receive a
@@ -637,12 +648,11 @@ func TestListenerIngressPreservesTruncatedPrefix(t *testing.T) {
 		t.Run(testCase.name, func(t *testing.T) {
 			listenConfig := net.ListenConfig{}
 			receiver, err := listenConfig.ListenPacket(t.Context(), "udp4", "127.0.0.1:0")
-			assert.NoError(t, err)
+			require.NoError(t, err)
 			sender, err := listenConfig.ListenPacket(t.Context(), "udp4", "127.0.0.1:0")
-			if !assert.NoError(t, err) {
-				assert.NoError(t, receiver.Close())
-
-				return
+			if err != nil {
+				_ = receiver.Close()
+				require.NoError(t, err)
 			}
 			t.Cleanup(func() { assert.NoError(t, sender.Close()) })
 			filtered := make(chan []byte, 1)
@@ -664,7 +674,7 @@ func TestListenerIngressPreservesTruncatedPrefix(t *testing.T) {
 			exact := []byte("next")
 			for _, packet := range [][]byte{oversized, exact} {
 				n, writeErr := sender.WriteTo(packet, receiver.LocalAddr())
-				assert.NoError(t, writeErr)
+				require.NoError(t, writeErr)
 				assert.Equal(t, len(packet), n)
 			}
 
@@ -689,23 +699,23 @@ func TestListenerIngressPreservesTruncatedPrefix(t *testing.T) {
 
 				return
 			}
-			assert.NoError(t, result.err)
+			require.NoError(t, result.err)
 			assert.NotNil(t, result.conn)
 			t.Cleanup(func() {
 				assert.NoError(t, result.conn.Close())
 			})
 
 			buf := make([]byte, receiveLimit)
-			assert.NoError(t, result.conn.SetReadDeadline(time.Now().Add(time.Second)))
+			require.NoError(t, result.conn.SetReadDeadline(time.Now().Add(time.Second)))
 			wantPrefix := testCase.keepPrefix && !testCase.missingAddr
 			if wantPrefix {
 				n, _, readErr := result.conn.ReadFrom(buf)
-				assert.NoError(t, readErr)
+				require.NoError(t, readErr)
 				assert.Equal(t, oversized[:receiveLimit], buf[:n])
 				assert.Equal(t, oversized[:receiveLimit], <-filtered)
 			}
 			n, _, err := result.conn.ReadFrom(buf)
-			assert.NoError(t, err)
+			require.NoError(t, err)
 			assert.Equal(t, exact, buf[:n])
 			if !wantPrefix {
 				assert.Equal(t, exact, <-filtered)
@@ -731,20 +741,20 @@ func TestCIDMigrationToOccupiedAddress(t *testing.T) {
 	other := newCIDAliasTestConn(t, packetListener, 2)
 	addr, ok := other.raddr.Load().(net.Addr)
 	assert.True(t, ok)
-	assert.ErrorIs(t, conn.SetRemoteAddr(addr), ErrAddressInUse)
-	assert.NoError(t, conn.RegisterCID([]byte("cid")))
-	assert.ErrorIs(t, conn.SetRemoteAddr(addr), ErrAddressInUse)
+	require.ErrorIs(t, conn.SetRemoteAddr(addr), ErrAddressInUse)
+	require.NoError(t, conn.RegisterCID([]byte("cid")))
+	require.ErrorIs(t, conn.SetRemoteAddr(addr), ErrAddressInUse)
 	assert.Same(t, conn, packetListener.addresses[conn.address])
 	packetListener.datagramRouter = func(buf []byte) (string, bool) { return string(buf), true }
-	assert.NoError(t, conn.SetRemoteAddr(addr))
+	require.NoError(t, conn.SetRemoteAddr(addr))
 	assert.Equal(t, addr, conn.raddr.Load())
 	assert.Same(t, other, packetListener.addresses[keyForAddress(addr)])
 	assert.Same(t, conn, packetListener.cids["cid"])
 	routed, ok, err := packetListener.getConn(addr, []byte("cid"))
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.True(t, ok)
 	assert.Same(t, conn, routed)
-	assert.NoError(t, conn.Close())
+	require.NoError(t, conn.Close())
 	assert.Same(t, other, packetListener.addresses[keyForAddress(addr)])
 }
 
@@ -761,26 +771,26 @@ func TestPacketConnCIDAliases(t *testing.T) {
 	routesTo := func(cid string, want *PacketConn) {
 		t.Helper()
 		got, ok, err := l.getConn(&net.UDPAddr{Port: 3}, []byte(cid))
-		assert.NoError(t, err)
+		require.NoError(t, err)
 		assert.Equal(t, want != nil, ok)
 		assert.Same(t, want, got)
 	}
 
-	assert.NoError(t, conn.RegisterCID([]byte("initial")))
+	require.NoError(t, conn.RegisterCID([]byte("initial")))
 	alias := []byte("alias")
-	assert.NoError(t, conn.RegisterCIDs([][]byte{alias, alias, nil}))
+	require.NoError(t, conn.RegisterCIDs([][]byte{alias, alias, nil}))
 	alias[0] = 'X'
 	routesTo("initial", conn)
 	routesTo("alias", conn)
 	routesTo("unknown", nil)
 	routesTo("", nil)
 
-	assert.NoError(t, other.RegisterCID([]byte("taken")))
-	assert.ErrorIs(t, conn.RegisterCIDs([][]byte{[]byte("unused"), []byte("taken")}), ErrCIDInUse)
+	require.NoError(t, other.RegisterCID([]byte("taken")))
+	require.ErrorIs(t, conn.RegisterCIDs([][]byte{[]byte("unused"), []byte("taken")}), ErrCIDInUse)
 	routesTo("unused", nil)
 	routesTo("alias", conn)
 	routesTo("taken", other)
-	assert.ErrorIs(t, conn.RegisterCID([]byte("taken")), ErrCIDInUse)
+	require.ErrorIs(t, conn.RegisterCID([]byte("taken")), ErrCIDInUse)
 	routesTo("initial", conn)
 
 	conn.UnregisterCID([]byte("taken"))

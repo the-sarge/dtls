@@ -7,8 +7,9 @@ import (
 	"bytes"
 	"errors"
 
-	"github.com/pion/dtls/v4/pkg/protocol/extension"
 	"golang.org/x/crypto/cryptobyte"
+
+	"github.com/pion/dtls/v4/pkg/protocol/extension"
 )
 
 var errECH = errors.New("malformed ECH extension")
@@ -27,7 +28,7 @@ const (
 // ECHClientHello is the inner or outer RFC 9849 ClientHello extension.
 //
 // https://www.rfc-editor.org/rfc/rfc9849#section-5
-type ECHClientHello struct {
+type ECHClientHello struct { //nolint:recvcheck // Value receivers preserve exported interface satisfaction alongside pointer Unmarshal.
 	Type         ECHClientHelloType
 	KDF, AEAD    uint16
 	ConfigID     uint8
@@ -100,7 +101,7 @@ func (e *ECHClientHello) unmarshalOuter(input cryptobyte.String) error {
 }
 
 // ECHOuterExtensions references extensions carried by ClientHelloOuter.
-type ECHOuterExtensions struct{ Types []extension.Type }
+type ECHOuterExtensions struct{ Types []extension.Type } //nolint:recvcheck // Value receivers preserve exported interface satisfaction alongside pointer Unmarshal.
 
 func (ECHOuterExtensions) ExtensionType() extension.Type { return extension.TypeECHOuterExtensions }
 func (e ECHOuterExtensions) MarshalSize() int            { return 1 + 2*len(e.Types) }
@@ -143,7 +144,7 @@ func (e *ECHOuterExtensions) UnmarshalData(data []byte) error {
 }
 
 // ECHHelloRetryRequest carries the acceptance confirmation.
-type ECHHelloRetryRequest struct{ Confirmation [8]byte }
+type ECHHelloRetryRequest struct{ Confirmation [8]byte } //nolint:recvcheck // Value receivers preserve exported interface satisfaction alongside pointer Unmarshal.
 
 func (ECHHelloRetryRequest) ExtensionType() extension.Type { return extension.TypeEncryptedClientHello }
 func (ECHHelloRetryRequest) MarshalSize() int              { return 8 }
@@ -161,7 +162,7 @@ func (e *ECHHelloRetryRequest) UnmarshalData(data []byte) error {
 }
 
 // ECHRetryConfigs carries a framed ECHConfigList.
-type ECHRetryConfigs struct{ ConfigList []byte }
+type ECHRetryConfigs struct{ ConfigList []byte } //nolint:recvcheck // Value receivers preserve exported interface satisfaction alongside pointer Unmarshal.
 
 func (ECHRetryConfigs) ExtensionType() extension.Type { return extension.TypeEncryptedClientHello }
 func (e ECHRetryConfigs) MarshalSize() int            { return len(e.ConfigList) }

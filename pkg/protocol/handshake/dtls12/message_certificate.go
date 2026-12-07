@@ -16,7 +16,7 @@ import (
 // it can contain either a Client or Server Certificate
 //
 // https://tools.ietf.org/html/rfc5246#section-7.4.2
-type MessageCertificate struct {
+type MessageCertificate struct { //nolint:recvcheck // Value receivers preserve exported interface satisfaction alongside pointer Unmarshal.
 	Certificate [][]byte
 }
 

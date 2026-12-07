@@ -126,7 +126,6 @@ func selectInitialServerFlight(flightCtx *handshakeContext, pull dtlsflight.Hand
 	return nextFlight, nil, nil
 }
 
-// nolint:unparam
 func flight0Generate(
 	_ dtlsflight.Conn,
 	flightCtx *handshakeContext,

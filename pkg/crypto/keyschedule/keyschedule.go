@@ -8,8 +8,9 @@ import (
 	"crypto/hkdf"
 	"hash"
 
-	dtlserrors "github.com/pion/dtls/v4/internal/errors"
 	"golang.org/x/crypto/cryptobyte"
+
+	dtlserrors "github.com/pion/dtls/v4/internal/errors"
 )
 
 const (
@@ -55,7 +56,7 @@ func HkdfExpandLabel(hash func() hash.Hash, secret []byte, label string, context
 	if length > hash().Size()*255 {
 		return nil, dtlserrors.ErrKeyScheduleLengthTooBig
 	}
-	builder.AddUint16(uint16(length)) //nolint:gosec
+	builder.AddUint16(uint16(length)) //nolint:gosec // RFC 8446 section 7.1 uint16 length precondition; RFC 5869 length <= 255*hash.Size() checked above.
 
 	builder.AddUint8LengthPrefixed(func(b *cryptobyte.Builder) {
 		b.AddBytes(fullLabel)

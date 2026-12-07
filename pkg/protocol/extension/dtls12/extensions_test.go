@@ -6,11 +6,12 @@ package dtls12
 import (
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	dtlserrors "github.com/pion/dtls/v4/internal/errors"
 	"github.com/pion/dtls/v4/pkg/crypto/elliptic"
 	"github.com/pion/dtls/v4/pkg/protocol/extension"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 func TestExtensionPayloads(t *testing.T) {
@@ -37,10 +38,10 @@ func TestExtensionPayloads(t *testing.T) {
 }
 
 func TestExtensionPayloadErrors(t *testing.T) {
-	assert.ErrorIs(t, (&SupportedPointFormats{}).UnmarshalData(nil), dtlserrors.ErrBufferTooSmall)
-	assert.ErrorIs(t, (&SupportedPointFormats{}).UnmarshalData([]byte{2, 0}), dtlserrors.ErrLengthMismatch)
-	assert.ErrorIs(t, (&ExtendedMasterSecret{}).UnmarshalData([]byte{0}), dtlserrors.ErrLengthMismatch)
-	assert.ErrorIs(t, (&RenegotiationInfo{}).UnmarshalData(nil), dtlserrors.ErrLengthMismatch)
+	require.ErrorIs(t, (&SupportedPointFormats{}).UnmarshalData(nil), dtlserrors.ErrBufferTooSmall)
+	require.ErrorIs(t, (&SupportedPointFormats{}).UnmarshalData([]byte{2, 0}), dtlserrors.ErrLengthMismatch)
+	require.ErrorIs(t, (&ExtendedMasterSecret{}).UnmarshalData([]byte{0}), dtlserrors.ErrLengthMismatch)
+	require.ErrorIs(t, (&RenegotiationInfo{}).UnmarshalData(nil), dtlserrors.ErrLengthMismatch)
 
 	_, err := (SupportedPointFormats{PointFormats: make([]elliptic.CurvePointFormat, 256)}).MarshalData()
 	assert.ErrorIs(t, err, dtlserrors.ErrPointFormatsTooLarge)

@@ -137,7 +137,7 @@ func (s *State12) RestoreUsage(sealed, failed uint64) {
 // Session stores authenticated resumption metadata for either protocol version.
 type Session struct {
 	ID                   []byte
-	Secret               []byte //nolint:gosec // Session stores intentionally retain the resumption secret.
+	Secret               []byte
 	Ticket               *SessionTicket
 	Version              uint8
 	IsClient             bool

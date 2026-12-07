@@ -276,7 +276,7 @@ func selectAcceptCurve(
 		state.LocalKeypair = keypair
 	}
 
-	return nil, nil //nolint:nilnil // no alert or error
+	return nil, nil //nolint:nilnil // No alert and no error signals normal flight progression.
 }
 
 func selectClientHelloCertificate(clientHello *handshake.MessageClientHello, state *dtlsstate.State12, cfg *dtlsconfig.HandshakeConfig, cipherSuites []dtlsconfig.CipherSuite) (*alert.Alert, error) {
@@ -297,5 +297,5 @@ func selectClientHelloCertificate(clientHello *handshake.MessageClientHello, sta
 		return &alert.Alert{Level: alert.Fatal, Description: alert.HandshakeFailure}, dtlserrors.ErrCipherSuiteNoIntersection
 	}
 
-	return nil, nil //nolint:nilnil
+	return nil, nil //nolint:nilnil // No alert and no error signals normal flight progression.
 }

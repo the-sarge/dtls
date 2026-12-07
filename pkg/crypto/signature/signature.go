@@ -19,12 +19,12 @@ const (
 
 	// RSA-PSS (DTLS 1.3 only) - full SignatureScheme values
 	// https://www.iana.org/assignments/tls-parameters/tls-parameters.xhtml#tls-signaturescheme
-	RSA_PSS_RSAE_SHA256 Algorithm = 0x0804 // nolint: staticcheck
-	RSA_PSS_RSAE_SHA384 Algorithm = 0x0805 // nolint: staticcheck
-	RSA_PSS_RSAE_SHA512 Algorithm = 0x0806 // nolint: revive,staticcheck
-	RSA_PSS_PSS_SHA256  Algorithm = 0x0809 // nolint: revive,staticcheck
-	RSA_PSS_PSS_SHA384  Algorithm = 0x080a // nolint: revive,staticcheck
-	RSA_PSS_PSS_SHA512  Algorithm = 0x080b // nolint: revive,staticcheck
+	RSA_PSS_RSAE_SHA256 Algorithm = 0x0804 //nolint:staticcheck // Matches IANA/RFC protocol constant naming.
+	RSA_PSS_RSAE_SHA384 Algorithm = 0x0805 //nolint:staticcheck // Matches IANA/RFC protocol constant naming.
+	RSA_PSS_RSAE_SHA512 Algorithm = 0x0806 //nolint:staticcheck // Matches IANA/RFC protocol constant naming.
+	RSA_PSS_PSS_SHA256  Algorithm = 0x0809 //nolint:staticcheck // Matches IANA/RFC protocol constant naming.
+	RSA_PSS_PSS_SHA384  Algorithm = 0x080a //nolint:staticcheck // Matches IANA/RFC protocol constant naming.
+	RSA_PSS_PSS_SHA512  Algorithm = 0x080b //nolint:staticcheck // Matches IANA/RFC protocol constant naming.
 )
 
 // Algorithms returns all implemented Signature Algorithms.

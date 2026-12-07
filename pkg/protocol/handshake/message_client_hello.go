@@ -23,7 +23,7 @@ client hello in response to a hello request or on its own
 initiative in order to renegotiate the security parameters in an
 existing connection.
 */
-type MessageClientHello struct {
+type MessageClientHello struct { //nolint:recvcheck // Value receivers preserve exported interface satisfaction alongside pointer Unmarshal.
 	Version protocol.Version
 	Random  Random
 	Cookie  []byte

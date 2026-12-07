@@ -6,10 +6,11 @@ package extension
 import (
 	"testing"
 
-	dtlserrors "github.com/pion/dtls/v4/internal/errors"
-	"github.com/pion/dtls/v4/pkg/crypto/elliptic"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	dtlserrors "github.com/pion/dtls/v4/internal/errors"
+	"github.com/pion/dtls/v4/pkg/crypto/elliptic"
 )
 
 func TestContextualPayloads(t *testing.T) {
@@ -49,10 +50,10 @@ func TestContextualPayloads(t *testing.T) {
 }
 
 func TestContextualFormValidation(t *testing.T) {
-	assert.ErrorIs(t, (&ServerNameAck{}).UnmarshalData([]byte{0}), dtlserrors.ErrLengthMismatch)
-	assert.ErrorIs(t, (&ServerNameOffer{}).UnmarshalData(nil), dtlserrors.ErrInvalidSNIFormat)
-	assert.ErrorIs(t, (&ALPNSelection{}).UnmarshalData([]byte{0, 4, 1, 'a', 1, 'b'}), ErrALPNInvalidFormat)
-	assert.ErrorIs(t, (&SRTPSelection{}).UnmarshalData([]byte{0, 4, 0, 1, 0, 2, 0}), dtlserrors.ErrLengthMismatch)
+	require.ErrorIs(t, (&ServerNameAck{}).UnmarshalData([]byte{0}), dtlserrors.ErrLengthMismatch)
+	require.ErrorIs(t, (&ServerNameOffer{}).UnmarshalData(nil), dtlserrors.ErrInvalidSNIFormat)
+	require.ErrorIs(t, (&ALPNSelection{}).UnmarshalData([]byte{0, 4, 1, 'a', 1, 'b'}), ErrALPNInvalidFormat)
+	require.ErrorIs(t, (&SRTPSelection{}).UnmarshalData([]byte{0, 4, 0, 1, 0, 2, 0}), dtlserrors.ErrLengthMismatch)
 	assert.ErrorIs(t, (&SupportedGroups{}).UnmarshalData([]byte{0, 1, 0}), dtlserrors.ErrLengthMismatch)
 }
 

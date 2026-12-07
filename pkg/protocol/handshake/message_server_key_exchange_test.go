@@ -6,28 +6,32 @@ package handshake
 import (
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	dtlserrors "github.com/pion/dtls/v4/internal/errors"
 	types "github.com/pion/dtls/v4/pkg/crypto/ciphersuite"
 	"github.com/pion/dtls/v4/pkg/crypto/elliptic"
 	"github.com/pion/dtls/v4/pkg/crypto/hash"
 	"github.com/pion/dtls/v4/pkg/crypto/signature"
-	"github.com/stretchr/testify/assert"
 )
 
 func TestHandshakeMessageServerKeyExchange(t *testing.T) {
-	test := func(rawServerKeyExchange []byte, parsedServerKeyExchange *MessageServerKeyExchange) {
+	test := func(t *testing.T, rawServerKeyExchange []byte, parsedServerKeyExchange *MessageServerKeyExchange) {
+		t.Helper()
+
 		c := &MessageServerKeyExchange{
 			KeyExchangeAlgorithm: types.KeyExchangeAlgorithmEcdhe,
 		}
-		assert.NoError(t, c.Unmarshal(rawServerKeyExchange))
+		require.NoError(t, c.Unmarshal(rawServerKeyExchange))
 		assert.Equal(t, parsedServerKeyExchange, c)
 
 		raw, err := c.Marshal()
-		assert.NoError(t, err)
+		require.NoError(t, err)
 		assert.Equal(t, rawServerKeyExchange, raw)
 	}
 
-	t.Run("Hash+Signature", func(*testing.T) {
+	t.Run("Hash+Signature", func(t *testing.T) {
 		rawServerKeyExchange := []byte{
 			0x03, 0x00, 0x1d, 0x41, 0x04, 0x0c, 0xb9, 0xa3, 0xb9, 0x90, 0x71, 0x35, 0x4a, 0x08, 0x66, 0xaf,
 			0xd6, 0x88, 0x58, 0x29, 0x69, 0x98, 0xf1, 0x87, 0x0f, 0xb5, 0xa8, 0xcd, 0x92, 0xf6, 0x2b, 0x08,
@@ -49,10 +53,10 @@ func TestHandshakeMessageServerKeyExchange(t *testing.T) {
 			KeyExchangeAlgorithm: types.KeyExchangeAlgorithmEcdhe,
 		}
 
-		test(rawServerKeyExchange, parsedServerKeyExchange)
+		test(t, rawServerKeyExchange, parsedServerKeyExchange)
 	})
 
-	t.Run("Anonymous", func(*testing.T) {
+	t.Run("Anonymous", func(t *testing.T) {
 		rawServerKeyExchange := []byte{
 			0x03, 0x00, 0x1d, 0x41, 0x04, 0x0c, 0xb9, 0xa3, 0xb9, 0x90, 0x71, 0x35, 0x4a, 0x08, 0x66, 0xaf,
 			0xd6, 0x88, 0x58, 0x29, 0x69, 0x98, 0xf1, 0x87, 0x0f, 0xb5, 0xa8, 0xcd, 0x92, 0xf6, 0x2b, 0x08,
@@ -62,7 +66,7 @@ func TestHandshakeMessageServerKeyExchange(t *testing.T) {
 		}
 		parsedServerKeyExchange := &MessageServerKeyExchange{EllipticCurveType: elliptic.CurveTypeNamedCurve, NamedCurve: elliptic.X25519, PublicKey: rawServerKeyExchange[4:69], HashAlgorithm: hash.None, SignatureAlgorithm: signature.Anonymous, KeyExchangeAlgorithm: types.KeyExchangeAlgorithmEcdhe}
 
-		test(rawServerKeyExchange, parsedServerKeyExchange)
+		test(t, rawServerKeyExchange, parsedServerKeyExchange)
 	})
 }
 

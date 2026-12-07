@@ -10,6 +10,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	"github.com/pion/dtls/v4/internal/ciphersuite"
 	dtlsconfig "github.com/pion/dtls/v4/internal/config"
 	dtlserrors "github.com/pion/dtls/v4/internal/errors"
@@ -23,8 +26,6 @@ import (
 	"github.com/pion/dtls/v4/pkg/protocol/extension"
 	extension13 "github.com/pion/dtls/v4/pkg/protocol/extension/dtls13"
 	"github.com/pion/dtls/v4/pkg/protocol/handshake"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 type postHandshakeAlert struct {
@@ -87,7 +88,7 @@ func newPostHandshakeKeyUpdateTestState(t *testing.T, isClient bool) *dtlsstate.
 
 	state := dtlsstate.NewState13(isClient)
 	suite := ciphersuite.ForID(cryptosuite.TLS_AES_128_GCM_SHA256)
-	factory := suite.(cryptosuite.TrafficSuite) //nolint:forcetypeassert // fixed built-in registry.
+	factory := suite.(cryptosuite.TrafficSuite)
 	state.CipherSuite = suite
 	state.SetLocalEpoch(dtlsflight13.EpochApplication)
 	state.SetRemoteEpoch(dtlsflight13.EpochApplication)
@@ -126,7 +127,7 @@ func TestMakeReliableNewSessionTicket(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, flight.Packets, 1)
 	packet := flight.Packets[0]
-	assert.True(t, packet.Protection == dtlsflight.ProtectionCiphertext)
+	assert.Equal(t, dtlsflight.ProtectionCiphertext, packet.Protection)
 	assert.True(t, packet.TrackACK)
 	assert.Equal(t, uint64(7), packet.Epoch)
 	assert.Equal(t, uint16(12), flight.ID.MessageSequence)
@@ -168,7 +169,7 @@ func TestPostHandshakeSkipsCanceledCommand(t *testing.T) {
 
 	require.NoError(t, post.startQueuedPostHandshake(context.Background(), conn))
 	<-completionCtx.Done()
-	assert.ErrorIs(t, completion.result(), context.Canceled)
+	require.ErrorIs(t, completion.result(), context.Canceled)
 	assert.Empty(t, conn.writtenPackets)
 	assert.Empty(t, post.queue)
 	assert.Empty(t, post.flights)
@@ -188,12 +189,12 @@ func TestWaitPostHandshakeCompletionKeepsCallerCancellationSeparate(t *testing.T
 	callerCtx, cancel := context.WithCancel(context.Background())
 	cancel()
 
-	assert.ErrorIs(t, (&fsm13{}).waitPostHandshakeCompletion(
+	require.ErrorIs(t, (&fsm13{}).waitPostHandshakeCompletion(
 		callerCtx,
 		completionCtx,
 		completion,
 	), context.Canceled)
-	assert.NoError(t, completionCtx.Err())
+	require.NoError(t, completionCtx.Err())
 
 	completion.complete(nil)
 	<-completionCtx.Done()
@@ -539,7 +540,7 @@ func TestBuildKeyUpdateFlightRejectsEpochOverflow(t *testing.T) {
 			post := newPostHandshake(handshakeContext{state: state, cfg: &dtlsconfig.HandshakeConfig{}})
 
 			flight, err := post.buildKeyUpdateFlight(handshake.KeyUpdateNotRequested, nil)
-			assert.ErrorIs(t, err, dtlserrors.ErrEpochOverflow)
+			require.ErrorIs(t, err, dtlserrors.ErrEpochOverflow)
 			assert.Nil(t, flight)
 			assert.Equal(t, test.epoch, state.LocalEpoch())
 			assert.Zero(t, state.HandshakeSendSequence)
@@ -734,7 +735,7 @@ func TestPostHandshakeIndependentCategories(t *testing.T) {
 	require.Len(t, post.queue, 1)
 	assert.Equal(t, commandSendNewConnectionID, post.queue[0].Kind)
 	require.Error(t, completed.Err())
-	assert.ErrorIs(t, completion.result(), dtlserrors.ErrUnexpectedPostHandshakeMessage)
+	require.ErrorIs(t, completion.result(), dtlserrors.ErrUnexpectedPostHandshakeMessage)
 	assert.Len(t, post.flights, 4)
 	assert.Len(t, conn.writtenPackets, 4)
 	assert.Equal(t, 3, state.HandshakeSendSequence)
@@ -826,9 +827,9 @@ func TestNewConnectionIDEmptySpareAndLocalLimits(t *testing.T) {
 	require.NoError(t, post.handleNewConnectionID(t.Context(), conn, &handshake.MessageNewConnectionID{Usage: handshake.ConnectionIDSpare}))
 	assert.Equal(t, []byte("peer"), post.state.CID.Send.Active)
 	for i := range dtlsstate.MaxConnectionIDs - 1 {
-		post.state.CID.Receive.IDs.Add([]byte{0, 0, 0, byte(i)}) //nolint:gosec
+		post.state.CID.Receive.IDs.Add([]byte{0, 0, 0, byte(i)})
 	}
-	assert.ErrorIs(t, post.validateNewConnectionIDCommand(newConnectionIDCommand{NumCIDs: 1}), dtlserrors.ErrConnectionIDLimit)
+	require.ErrorIs(t, post.validateNewConnectionIDCommand(newConnectionIDCommand{NumCIDs: 1}), dtlserrors.ErrConnectionIDLimit)
 	post.state.CID.Negotiated = false
 	assert.ErrorIs(t, post.validateNewConnectionIDCommand(newConnectionIDCommand{NumCIDs: 1}), dtlserrors.ErrUnexpectedPostHandshakeMessage)
 }

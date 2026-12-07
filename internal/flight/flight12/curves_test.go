@@ -6,6 +6,8 @@ package flight12
 import (
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/pion/dtls/v4/internal/ciphersuite"
 	dtlsconfig "github.com/pion/dtls/v4/internal/config"
 	dtlserrors "github.com/pion/dtls/v4/internal/errors"
@@ -14,7 +16,6 @@ import (
 	"github.com/pion/dtls/v4/pkg/protocol/alert"
 	"github.com/pion/dtls/v4/pkg/protocol/extension"
 	"github.com/pion/dtls/v4/pkg/protocol/handshake"
-	"github.com/stretchr/testify/require"
 )
 
 func TestClientHelloFiltersX25519MLKEM768(t *testing.T) {

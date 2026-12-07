@@ -24,7 +24,7 @@ type Session struct {
 	// ID stores a DTLS 1.2 session ID or a DTLS 1.3 ticket identity.
 	ID []byte
 	// Secret stores a DTLS 1.2 master secret or a DTLS 1.3 resumption PSK.
-	Secret []byte //nolint:gosec // Session stores intentionally retain the resumption secret.
+	Secret []byte
 	// Ticket is non-nil for DTLS 1.3 sessions.
 	Ticket *SessionTicket
 	// Version identifies entries with authentication and negotiation metadata.

@@ -360,8 +360,7 @@ func serverHelloKeyShare(extensions []extension.Value) *extension13.KeyShareEntr
 }
 
 func protectedFlightParseFailure(err error) *flightParseFailure {
-	var dtlsAlert *alert.Alert
-	if errors.As(err, &dtlsAlert) {
+	if dtlsAlert, ok := errors.AsType[*alert.Alert](err); ok {
 		return &flightParseFailure{alert: dtlsAlert, err: err}
 	}
 	switch {

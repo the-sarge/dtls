@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 // Package util contains small helpers used across the repo
-package util // nolint:revive
+package util
 
 import (
 	"bytes"

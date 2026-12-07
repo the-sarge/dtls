@@ -6,12 +6,14 @@ package dtls12
 import (
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	dtlserrors "github.com/pion/dtls/v4/internal/errors"
 	"github.com/pion/dtls/v4/pkg/crypto/clientcertificate"
 	"github.com/pion/dtls/v4/pkg/crypto/hash"
 	"github.com/pion/dtls/v4/pkg/crypto/signature"
 	"github.com/pion/dtls/v4/pkg/crypto/signaturehash"
-	"github.com/stretchr/testify/assert"
 )
 
 func TestHandshakeMessageCertificateRequest(t *testing.T) {
@@ -66,11 +68,11 @@ func TestHandshakeMessageCertificateRequest(t *testing.T) {
 			if testCase.expErr != nil {
 				assert.ErrorIs(t, err, testCase.expErr)
 			} else {
-				assert.NoError(t, err)
+				require.NoError(t, err)
 				assert.Equal(t, testCase.parsedCertificateRequest, c)
 
 				raw, err := c.Marshal()
-				assert.NoError(t, err)
+				require.NoError(t, err)
 				assert.Equal(t, testCase.rawCertificateRequest, raw)
 			}
 		})
@@ -94,7 +96,7 @@ func TestHandshakeMessageCertificateRequest_SkipsUnknownAlgorithms(t *testing.T)
 	}
 
 	c := &MessageCertificateRequest{}
-	assert.NoError(t, c.Unmarshal(raw))
+	require.NoError(t, c.Unmarshal(raw))
 	assert.Equal(t, []signaturehash.Algorithm{{Hash: hash.SHA256, Signature: signature.ECDSA}, {Hash: hash.SHA256, Signature: signature.RSA}}, c.SignatureHashAlgorithms)
 }
 
@@ -104,12 +106,12 @@ func TestHandshakeMessageCertificateRequest_CertificateTypesTooLong(t *testing.T
 	}
 
 	raw, err := c.Marshal()
-	assert.ErrorIs(t, err, dtlserrors.ErrCertificateTypesTooLong)
+	require.ErrorIs(t, err, dtlserrors.ErrCertificateTypesTooLong)
 	assert.Nil(t, raw)
 
 	out := []byte{0xaa, 0xbb, 0xcc}
 	n, err := c.MarshalTo(out)
-	assert.ErrorIs(t, err, dtlserrors.ErrCertificateTypesTooLong)
+	require.ErrorIs(t, err, dtlserrors.ErrCertificateTypesTooLong)
 	assert.Zero(t, n)
 	assert.Equal(t, []byte{0xaa, 0xbb, 0xcc}, out)
 }

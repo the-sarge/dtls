@@ -20,9 +20,10 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/pion/transport/v5/deadline"
+
 	dtlserrors "github.com/pion/dtls/v4/internal/errors"
 	dtlsnet "github.com/pion/dtls/v4/pkg/net"
-	"github.com/pion/transport/v5/deadline"
 )
 
 // MaxInboundDatagramSize is the largest complete datagram DTLS will accept.

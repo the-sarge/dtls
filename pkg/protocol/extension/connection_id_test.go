@@ -6,9 +6,10 @@ package extension
 import (
 	"testing"
 
-	dtlserrors "github.com/pion/dtls/v4/internal/errors"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	dtlserrors "github.com/pion/dtls/v4/internal/errors"
 )
 
 func TestConnectionIDPayload(t *testing.T) {
@@ -25,9 +26,9 @@ func TestConnectionIDPayload(t *testing.T) {
 
 func TestConnectionIDPayloadErrors(t *testing.T) {
 	var connectionID ConnectionID
-	assert.ErrorIs(t, connectionID.UnmarshalData(nil), dtlserrors.ErrInvalidCIDFormat)
-	assert.ErrorIs(t, connectionID.UnmarshalData([]byte{2, 1}), dtlserrors.ErrInvalidCIDFormat)
-	assert.ErrorIs(t, connectionID.UnmarshalData([]byte{1, 1, 2}), dtlserrors.ErrLengthMismatch)
+	require.ErrorIs(t, connectionID.UnmarshalData(nil), dtlserrors.ErrInvalidCIDFormat)
+	require.ErrorIs(t, connectionID.UnmarshalData([]byte{2, 1}), dtlserrors.ErrInvalidCIDFormat)
+	require.ErrorIs(t, connectionID.UnmarshalData([]byte{1, 1, 2}), dtlserrors.ErrLengthMismatch)
 
 	_, err := (ConnectionID{CID: make([]byte, 256)}).MarshalData()
 	assert.ErrorIs(t, err, dtlserrors.ErrInvalidCIDFormat)

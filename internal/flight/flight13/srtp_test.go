@@ -6,6 +6,9 @@ package flight13
 import (
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	dtlsconfig "github.com/pion/dtls/v4/internal/config"
 	dtlserrors "github.com/pion/dtls/v4/internal/errors"
 	dtlsflight "github.com/pion/dtls/v4/internal/flight"
@@ -18,8 +21,6 @@ import (
 	"github.com/pion/dtls/v4/pkg/protocol/extension"
 	extension13 "github.com/pion/dtls/v4/pkg/protocol/extension/dtls13"
 	"github.com/pion/dtls/v4/pkg/protocol/handshake"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 const (
@@ -56,9 +57,9 @@ func TestFlight4GenerateNegotiatesSRTPInEncryptedExtensions(t *testing.T) {
 			}
 			require.NoError(t, err)
 			require.GreaterOrEqual(t, len(packets), 2)
-			serverHello := packets[0].Content.(*handshake.Handshake).Message.(*handshake.MessageServerHello) //nolint:forcetypeassert
+			serverHello := packets[0].Content.(*handshake.Handshake).Message.(*handshake.MessageServerHello)
 			assert.False(t, hasSRTPSelection13(serverHello.Extensions))
-			encryptedExtensions := packets[1].Content.(*handshake.Handshake).Message.(*handshake.MessageEncryptedExtensions) //nolint:forcetypeassert
+			encryptedExtensions := packets[1].Content.(*handshake.Handshake).Message.(*handshake.MessageEncryptedExtensions)
 			selection := findSRTPSelection13(encryptedExtensions.Extensions)
 			require.NotNil(t, selection)
 			assert.Equal(t, srtpProfile13, selection.ProtectionProfile)

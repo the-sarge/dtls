@@ -68,11 +68,11 @@ type postHandshakeCategory uint8
 // rfc9147 section 5.8.4
 // https://datatracker.ietf.org/doc/html/rfc9147#section-5.8.4
 const (
-	postHandshakeNewSessionTicket     postHandshakeCategory = iota //nolint:unused
-	postHandshakeKeyUpdate                                         //nolint:unused
-	postHandshakeNewConnectionID                                   //nolint:unused
-	postHandshakeRequestConnectionID                               //nolint:unused
-	postHandshakeClientAuthentication                              //nolint:unused
+	postHandshakeNewSessionTicket postHandshakeCategory = iota
+	postHandshakeKeyUpdate
+	postHandshakeNewConnectionID
+	postHandshakeRequestConnectionID
+	postHandshakeClientAuthentication
 )
 
 type postHandshakeFlightID struct {
@@ -496,9 +496,8 @@ func (p *postHandshake) processPostHandshakeMessages(ctx context.Context, conn C
 			},
 		)
 		if err != nil {
-			var dtlsAlert *alert.Alert
 			description := alert.DecodeError
-			if errors.As(err, &dtlsAlert) {
+			if dtlsAlert, ok := errors.AsType[*alert.Alert](err); ok {
 				description = dtlsAlert.Description
 			}
 			if errors.Is(err, dtlserrors.ErrInvalidKeyUpdate) {
@@ -612,7 +611,7 @@ func (p *postHandshake) newReliableFlight(category postHandshakeCategory, messag
 		Content: &handshake.Handshake{
 			Header: handshake.Header{
 				Type: message.Type(), MessageSequence: sequence,
-				Length: uint32(length), FragmentLength: uint32(length), //nolint:gosec
+				Length: uint32(length), FragmentLength: uint32(length), //nolint:gosec // Callers pass marshaled NewConnectionID/KeyUpdate/NewSessionTicket body lengths or fixed RequestConnectionID MarshalSize (all <= uint24 max).
 			},
 			Message: message,
 		},

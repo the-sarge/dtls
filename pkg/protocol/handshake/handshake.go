@@ -62,7 +62,7 @@ type Message interface {
 // handshake protocol can also optionally authenticate parties who have
 // certificates signed by a trusted certificate authority.
 // https://tools.ietf.org/html/rfc5246#section-7.3
-type Handshake struct {
+type Handshake struct { //nolint:recvcheck // Value receivers preserve exported interface satisfaction alongside pointer Unmarshal.
 	Header  Header
 	Message Message
 

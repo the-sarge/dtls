@@ -13,6 +13,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/pion/transport/v5/netctx"
+
 	dtlserrors "github.com/pion/dtls/v4/internal/errors"
 	dtlsflight "github.com/pion/dtls/v4/internal/flight"
 	dtlshandshake "github.com/pion/dtls/v4/internal/handshake"
@@ -22,10 +24,8 @@ import (
 	"github.com/pion/dtls/v4/pkg/protocol/alert"
 	"github.com/pion/dtls/v4/pkg/protocol/handshake"
 	"github.com/pion/dtls/v4/pkg/protocol/recordlayer"
-	"github.com/pion/transport/v5/netctx"
 )
 
-//nolint:gochecknoglobals
 var (
 	// errPathMigrationUnavailable indicates that migration or probing requirements are not met.
 	errPathMigrationUnavailable = errors.New("path migration or probing unavailable")
@@ -44,7 +44,7 @@ func RandomCIDGenerator(size int) func() []byte {
 	return func() []byte {
 		cid := make([]byte, size)
 		if _, err := rand.Read(cid); err != nil {
-			panic(err) //nolint -- nonrecoverable
+			panic(err) // nonrecoverable
 		}
 
 		return cid
@@ -472,7 +472,7 @@ func (c *Conn) queueHandshakeACK(content []byte, number protocol.RecordNumber) {
 	if c.pendingCIDACKs == nil {
 		c.pendingCIDACKs = make(map[protocol.RecordNumber]uint16)
 	}
-	c.pendingCIDACKs[number] = uint16(lastCIDSequence) //nolint:gosec // copied from a uint16 message sequence.
+	c.pendingCIDACKs[number] = uint16(lastCIDSequence)
 }
 
 // Path is a local transport to the connection's current peer. Obtain one with
@@ -488,7 +488,7 @@ type pathSocket struct {
 	transport   *pathTransport
 	socket      netctx.PacketConn
 	remote      net.Addr
-	lifetime    context.Context //nolint:containedctx
+	lifetime    context.Context
 	cancel      context.CancelCauseFunc
 	closeSocket func() error
 
@@ -549,8 +549,6 @@ func (c *Conn) canMigratePath() bool {
 // RRC validation takes at most one second after obtaining a CID. A failed check
 // leaves application writes on the current path and requires a successful retry
 // before switching.
-//
-//nolint:contextcheck
 func (p *Path) Probe(ctx context.Context) error {
 	if err := ctx.Err(); err != nil {
 		return err

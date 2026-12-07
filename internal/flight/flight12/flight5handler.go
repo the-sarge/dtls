@@ -234,7 +234,7 @@ func generateClientCertificate(state *dtlsstate.State12, cache *dtlsflight.Cache
 
 func initializeCipherSuite(state *dtlsstate.State12, cache *dtlsflight.Cache, cfg *dtlsconfig.HandshakeConfig, handshakeKeyExchange *handshake.MessageServerKeyExchange, sendingPlainText []byte) (*alert.Alert, error) {
 	if state.Protection != nil {
-		return nil, nil //nolint
+		return nil, nil //nolint:nilnil // No alert and no error signals normal flight progression.
 	}
 
 	clientRandom := state.LocalRandom.MarshalFixed()
@@ -276,7 +276,7 @@ func initializeCipherSuite(state *dtlsstate.State12, cache *dtlsflight.Cache, cf
 
 	cfg.WriteKeyLog(keyLogLabel, clientRandom[:], state.MasterSecret)
 
-	return nil, nil //nolint
+	return nil, nil //nolint:nilnil // No alert and no error signals normal flight progression.
 }
 
 func verifyServerKeyExchangeCertificate(state *dtlsstate.State12, cfg *dtlsconfig.HandshakeConfig, handshakeKeyExchange *handshake.MessageServerKeyExchange, clientRandom, serverRandom [handshake.RandomLength]byte) (*alert.Alert, error) {
@@ -313,5 +313,5 @@ func verifyServerKeyExchangeCertificate(state *dtlsstate.State12, cfg *dtlsconfi
 		}
 	}
 
-	return nil, nil //nolint:nilnil
+	return nil, nil //nolint:nilnil // No alert and no error signals normal flight progression.
 }

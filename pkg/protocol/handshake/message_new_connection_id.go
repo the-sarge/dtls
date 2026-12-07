@@ -24,7 +24,7 @@ const (
 // MessageNewConnectionID supplies CIDs for a peer to use when sending records.
 //
 // https://datatracker.ietf.org/doc/html/rfc9147#section-9
-type MessageNewConnectionID struct {
+type MessageNewConnectionID struct { //nolint:recvcheck // Value receivers preserve exported interface satisfaction alongside pointer Unmarshal.
 	CIDs  [][]byte
 	Usage ConnectionIDUsage
 }
@@ -83,7 +83,7 @@ func (m *MessageNewConnectionID) MarshalTo(out []byte) (int, error) {
 	}
 
 	n := 0
-	binary.BigEndian.PutUint16(out, uint16(cidsLength)) //nolint:gosec // length is checked above
+	binary.BigEndian.PutUint16(out, uint16(cidsLength))
 	n += 2
 	for _, cid := range m.CIDs {
 		out[n] = byte(len(cid)) //nolint:gosec // G115

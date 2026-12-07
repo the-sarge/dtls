@@ -6,8 +6,10 @@ package hash
 import (
 	"testing"
 
-	"github.com/pion/dtls/v4/pkg/crypto/fingerprint"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/pion/dtls/v4/pkg/crypto/fingerprint"
 )
 
 func TestHashAlgorithm_StringRoundtrip(t *testing.T) {
@@ -19,7 +21,7 @@ func TestHashAlgorithm_StringRoundtrip(t *testing.T) {
 		str := algo.String()
 		hash1 := algo.CryptoHash()
 		hash2, err := fingerprint.HashFromString(str)
-		assert.NoError(t, err)
+		require.NoError(t, err)
 		assert.Equal(t, hash1, hash2)
 	}
 }

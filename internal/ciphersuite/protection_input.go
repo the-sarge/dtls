@@ -8,11 +8,12 @@ import (
 	"encoding/binary"
 	"math"
 
+	"golang.org/x/crypto/cryptobyte"
+
 	dtlserrors "github.com/pion/dtls/v4/internal/errors"
 	"github.com/pion/dtls/v4/internal/recordwire"
 	cryptosuite "github.com/pion/dtls/v4/pkg/crypto/ciphersuite"
 	"github.com/pion/dtls/v4/pkg/protocol"
-	"golang.org/x/crypto/cryptobyte"
 )
 
 const sequenceNumberPlaceholder = uint64(0xffffffffffffffff)

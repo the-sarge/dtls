@@ -8,7 +8,7 @@ import dtlserrors "github.com/pion/dtls/v4/internal/errors"
 // MessageRequestConnectionID requests spare CIDs from a peer.
 //
 // https://datatracker.ietf.org/doc/html/rfc9147#section-9
-type MessageRequestConnectionID struct {
+type MessageRequestConnectionID struct { //nolint:recvcheck // Value receivers preserve exported interface satisfaction alongside pointer Unmarshal.
 	NumCIDs uint8
 }
 

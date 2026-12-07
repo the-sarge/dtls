@@ -9,7 +9,7 @@ import (
 )
 
 // RenegotiationInfo communicates secure renegotiation support.
-type RenegotiationInfo struct {
+type RenegotiationInfo struct { //nolint:recvcheck // Value receivers preserve exported interface satisfaction alongside pointer Unmarshal.
 	RenegotiatedConnection uint8
 }
 

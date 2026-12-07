@@ -11,10 +11,11 @@ import (
 	"strings"
 	"testing"
 
-	dtlserrors "github.com/pion/dtls/v4/internal/errors"
-	"github.com/pion/dtls/v4/pkg/crypto/elliptic"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	dtlserrors "github.com/pion/dtls/v4/internal/errors"
+	"github.com/pion/dtls/v4/pkg/crypto/elliptic"
 )
 
 func TestPreMasterSecret(t *testing.T) {
@@ -23,7 +24,7 @@ func TestPreMasterSecret(t *testing.T) {
 	expectedPreMasterSecret := []byte{0xdf, 0x4a, 0x29, 0x1b, 0xaa, 0x1e, 0xb7, 0xcf, 0xa6, 0x93, 0x4b, 0x29, 0xb4, 0x74, 0xba, 0xad, 0x26, 0x97, 0xe2, 0x9f, 0x1f, 0x92, 0x0d, 0xcc, 0x77, 0xc8, 0xa0, 0xa0, 0x88, 0x44, 0x76, 0x24}
 
 	preMasterSecret, err := PreMasterSecret(publicKey, privateKey, elliptic.X25519)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.Equal(t, expectedPreMasterSecret, preMasterSecret)
 }
 
@@ -61,7 +62,7 @@ func TestMasterSecret(t *testing.T) {
 	}
 
 	masterSecret, err := MasterSecret(preMasterSecret, clientRandom, serverRandom, sha256.New)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.Equal(t, expectedMasterSecret, masterSecret)
 }
 
@@ -84,7 +85,7 @@ func TestEncryptionKeys(t *testing.T) {
 		ServerWriteIV:  []byte{0xf7, 0x81, 0xfa, 0xd2},
 	}
 	keys, err := GenerateEncryptionKeys(masterSecret, clientRandom, serverRandom, 0, 16, 4, sha256.New)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.Equal(t, expectedEncryptionKeys, keys)
 }
 
@@ -195,7 +196,7 @@ func TestVerifyData(t *testing.T) {
 
 	expectedVerifyData := []byte{0xcf, 0x91, 0x96, 0x26, 0xf1, 0x36, 0x0c, 0x53, 0x6a, 0xaa, 0xd7, 0x3a}
 	verifyData, err := VerifyDataClient(masterSecret, finalMsg, sha256.New)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.Equal(t, expectedVerifyData, verifyData)
 }
 
@@ -234,7 +235,7 @@ func TestPreMasterSecret_X25519MLKEM768RejectsBadShareLengths(t *testing.T) {
 	require.NoError(t, err)
 
 	_, err = PreMasterSecret([]byte{0x01}, clientKeypair.PrivateKey, elliptic.X25519MLKEM768)
-	assert.ErrorIs(t, err, dtlserrors.ErrLengthMismatch)
+	require.ErrorIs(t, err, dtlserrors.ErrLengthMismatch)
 
 	_, err = PreMasterSecret(clientKeypair.PublicKey, []byte{0x01}, elliptic.X25519MLKEM768)
 	assert.ErrorIs(t, err, dtlserrors.ErrLengthMismatch)
@@ -254,7 +255,7 @@ func TestPreMasterSecret_NewPublicKeyError(t *testing.T) {
 	// valid P-256 private key with invalid public key encoding -> ec.NewPublicKey error.
 	ec := ecdh.P256()
 	sk, err := ec.GenerateKey(rand.Reader)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 
 	priv := sk.Bytes()
 	invalidPub := []byte{0x04, 0x01, 0x02} // invalid but wrong length
@@ -267,18 +268,18 @@ func TestPreMasterSecret_P256_Success_CaseHit(t *testing.T) {
 	// P-256 case branch and confirm success (non-empty shared secret).
 	ec := ecdh.P256()
 	aliceSK, err := ec.GenerateKey(rand.Reader)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 
 	bobSK, err := ec.GenerateKey(rand.Reader)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 
 	// Expected shared secret using ecdh directly.
 	exp, err := aliceSK.ECDH(bobSK.PublicKey())
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.NotEmpty(t, exp)
 
 	secret, err := PreMasterSecret(bobSK.PublicKey().Bytes(), aliceSK.Bytes(), elliptic.P256)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.NotEmpty(t, secret)
 	assert.Equal(t, exp, secret) // exact match
 }

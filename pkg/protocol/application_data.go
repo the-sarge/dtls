@@ -14,7 +14,7 @@ import (
 // state.  The messages are treated as transparent data to the record
 // layer.
 // https://tools.ietf.org/html/rfc5246#section-10
-type ApplicationData struct {
+type ApplicationData struct { //nolint:recvcheck // Value receivers preserve exported interface satisfaction alongside pointer Unmarshal.
 	Data []byte
 }
 

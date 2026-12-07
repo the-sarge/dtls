@@ -5,7 +5,7 @@ package dtls
 
 import (
 	"bytes"
-	"crypto/dsa" //nolint:staticcheck
+	"crypto/dsa" //nolint:staticcheck // Intentionally tests rejection of deprecated DSA keys.
 	"crypto/ecdh"
 	"crypto/rand"
 	"crypto/rsa"
@@ -14,6 +14,9 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	dtlsconfig "github.com/pion/dtls/v4/internal/config"
 	"github.com/pion/dtls/v4/internal/ech"
@@ -27,8 +30,6 @@ import (
 	"github.com/pion/dtls/v4/pkg/protocol/handshake"
 	handshake12 "github.com/pion/dtls/v4/pkg/protocol/handshake/dtls12"
 	handshake13 "github.com/pion/dtls/v4/pkg/protocol/handshake/dtls13"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 func newOptionsClient(t *testing.T, opts ...ClientOption) (*Conn, error) {
@@ -546,9 +547,9 @@ func TestOptionConfiguration(t *testing.T) {
 			}
 			switch {
 			case testCase.wantAnyErr:
-				assert.Error(t, err, "option validation expected an error")
+				require.Error(t, err, "option validation expected an error")
 			case testCase.expErr == nil:
-				assert.NoError(t, err)
+				require.NoError(t, err)
 			default:
 				assert.ErrorIs(t, err, testCase.expErr)
 			}

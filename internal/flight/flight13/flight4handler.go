@@ -339,7 +339,7 @@ func serverCertificateRequest(cfg *dtlsconfig.HandshakeConfig) handshake.Message
 	certificateRequestExtensions := []extension.Value{&extension.SignatureAlgorithms{Schemes: dtlsflight.SignatureSchemeIDs(cfg.LocalSignatureSchemes)}}
 	if cfg.ClientCAs != nil {
 		certificateRequestExtensions = append(certificateRequestExtensions, &extension13.CertificateAuthorities{
-			// nolint:staticcheck // ignoring tlsCert.RootCAs.Subjects is deprecated ERR
+			//nolint:staticcheck // ignoring tlsCert.RootCAs.Subjects is deprecated ERR
 			// because cert does not come from SystemCertPool and it's ok if certificate
 			// authorities is empty.
 			Authorities: cfg.ClientCAs.Subjects(),

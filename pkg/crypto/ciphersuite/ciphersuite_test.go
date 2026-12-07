@@ -6,8 +6,9 @@ package ciphersuite
 import (
 	"testing"
 
-	"github.com/pion/dtls/v4/pkg/protocol"
 	"github.com/stretchr/testify/require"
+
+	"github.com/pion/dtls/v4/pkg/protocol"
 )
 
 func TestCapabilitySizing(t *testing.T) {

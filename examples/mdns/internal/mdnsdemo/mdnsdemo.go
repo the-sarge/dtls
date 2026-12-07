@@ -140,7 +140,7 @@ func (e *endpoint) handleDatagram(datagram []byte, addr net.Addr) error {
 	return e.drainEventsLocked()
 }
 
-func (e *endpoint) write(data []byte) error { //nolint:contextcheck
+func (e *endpoint) write(data []byte) error {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 
@@ -274,7 +274,7 @@ func (e *endpoint) watchEvents() {
 	}
 }
 
-func (e *endpoint) close() { //nolint:contextcheck
+func (e *endpoint) close() {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	_ = e.conn.Close()
@@ -289,8 +289,6 @@ type roleConfig struct {
 }
 
 // RunClient discovers the server and starts an interactive DTLS session.
-//
-//nolint:contextcheck
 func RunClient(ctx context.Context) error {
 	sessionCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -400,7 +398,6 @@ type sessionFailure struct {
 	err     error
 }
 
-//nolint:contextcheck
 func runServer(ctx context.Context) error {
 	baseUDP, err := listenUDP()
 	if err != nil {
@@ -443,7 +440,6 @@ func runServer(ctx context.Context) error {
 	return runServerSessionLoop(ctx, mdnsConn, peerEvents, connected, failures, sessions, input, inputErr)
 }
 
-//nolint:contextcheck
 func runServerSessionLoop(ctx context.Context, mdnsConn *mdns.Conn, peerEvents <-chan mdns.ServiceEvent, connected chan *serverSession, failures chan sessionFailure, sessions map[string]*serverSession, input <-chan string, inputErr <-chan error) error {
 	for {
 		select {
@@ -468,7 +464,6 @@ func runServerSessionLoop(ctx context.Context, mdnsConn *mdns.Conn, peerEvents <
 	}
 }
 
-//nolint:contextcheck
 func handleServerPeerEvent(ctx context.Context, mdnsConn *mdns.Conn, event mdns.ServiceEvent, connected chan<- *serverSession, failures chan<- sessionFailure, sessions map[string]*serverSession) {
 	instance := event.Instance.Instance
 	if session := sessions[instance]; session != nil {
@@ -490,7 +485,6 @@ func handleServerPeerEvent(ctx context.Context, mdnsConn *mdns.Conn, event mdns.
 	fmt.Printf("server: discovered client %q at %s\n", instance, session.ep.peer)
 }
 
-//nolint:contextcheck
 func handleServerSessionFailure(mdnsConn *mdns.Conn, sessions map[string]*serverSession, failure sessionFailure) {
 	if sessions[failure.session.clientInstance] != failure.session {
 		return
@@ -500,7 +494,7 @@ func handleServerSessionFailure(mdnsConn *mdns.Conn, sessions map[string]*server
 	closeServerSession(mdnsConn, failure.session)
 }
 
-func newServerSession( //nolint:contextcheck
+func newServerSession(
 	ctx context.Context,
 	mdnsConn *mdns.Conn,
 	event mdns.ServiceEvent,
@@ -559,7 +553,7 @@ func newServerSession( //nolint:contextcheck
 		}
 	}
 	if err = ep.start(sessionCtx, event); err != nil {
-		closeServerSession(mdnsConn, session) //nolint:contextcheck
+		closeServerSession(mdnsConn, session)
 
 		return nil, err
 	}
@@ -576,7 +570,7 @@ func notifyServerConnected(sessionCtx context.Context, connected chan<- *serverS
 	}
 }
 
-func closeServerSession(mdnsConn *mdns.Conn, session *serverSession) { //nolint:contextcheck
+func closeServerSession(mdnsConn *mdns.Conn, session *serverSession) {
 	session.cancel()
 	_ = session.udp.Close()
 	session.ep.close()
@@ -661,7 +655,6 @@ func newDetachedConn(role roleConfig, peer net.Addr) (*dtls.DetachedConn, error)
 	)
 }
 
-//nolint:contextcheck
 func runInteractive(
 	ctx context.Context,
 	name string,

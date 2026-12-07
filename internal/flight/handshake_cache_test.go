@@ -6,6 +6,9 @@ package flight_test
 import (
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	"github.com/pion/dtls/v4/internal/ciphersuite"
 	dtlserrors "github.com/pion/dtls/v4/internal/errors"
 	dtlsflight "github.com/pion/dtls/v4/internal/flight"
@@ -15,8 +18,6 @@ import (
 	"github.com/pion/dtls/v4/pkg/protocol/extension"
 	"github.com/pion/dtls/v4/pkg/protocol/handshake"
 	handshake12 "github.com/pion/dtls/v4/pkg/protocol/handshake/dtls12"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 func TestClientHelloRetransmit(t *testing.T) {
@@ -39,7 +40,7 @@ func TestClientHelloRetransmit(t *testing.T) {
 			FragmentLength:  uint32(fragmentLength),
 		}
 		raw, err := header.Marshal()
-		assert.NoError(t, err)
+		require.NoError(t, err)
 
 		return append(raw, fragment...)
 	}
@@ -263,7 +264,7 @@ func TestHandshakeCachePullResultDistinguishesIncompleteAndMalformed(t *testing.
 	t.Run("missing", func(t *testing.T) {
 		pull := dtlsflight.NewCache().FullPullMapItems(7, nil, rule)
 		assert.False(t, pull.Ready)
-		assert.NoError(t, pull.Err)
+		require.NoError(t, pull.Err)
 		assert.Equal(t, 7, pull.NextSequence)
 	})
 
@@ -274,7 +275,7 @@ func TestHandshakeCachePullResultDistinguishesIncompleteAndMalformed(t *testing.
 
 		pull := cache.FullPullMapItems(0, nil, rule)
 		assert.False(t, pull.Ready)
-		assert.NoError(t, pull.Err)
+		require.NoError(t, pull.Err)
 		assert.Equal(t, 0, pull.NextSequence)
 	})
 
@@ -284,7 +285,7 @@ func TestHandshakeCachePullResultDistinguishesIncompleteAndMalformed(t *testing.
 
 		pull := cache.FullPullMapItems(0, nil, rule)
 		assert.True(t, pull.Ready)
-		assert.ErrorIs(t, pull.Err, dtlserrors.ErrBufferTooSmall)
+		require.ErrorIs(t, pull.Err, dtlserrors.ErrBufferTooSmall)
 		var got *alert.Alert
 		require.ErrorAs(t, pull.Err, &got)
 		assert.Equal(t, alert.DecodeError, got.Description)
@@ -322,7 +323,7 @@ func TestHandshakeCachePullValidatesMetadataAndHeader(t *testing.T) {
 
 			pull := cache.FullPullMapItems(0, nil, rule)
 			require.True(t, pull.Ready)
-			assert.ErrorIs(t, pull.Err, dtlserrors.ErrInvalidHandshakeTranscriptMessage)
+			require.ErrorIs(t, pull.Err, dtlserrors.ErrInvalidHandshakeTranscriptMessage)
 			var got *alert.Alert
 			require.ErrorAs(t, pull.Err, &got)
 			assert.Equal(t, alert.DecodeError, got.Description)
@@ -337,7 +338,7 @@ func TestHandshakeCachePullPreservesExtensionAlert(t *testing.T) {
 
 	pull := cache.FullPullMapItems(0, nil, dtlsflight.HandshakeCachePullRule{Typ: handshake.TypeClientHello, Epoch: 0, IsClient: true, Optional: false})
 	require.True(t, pull.Ready)
-	assert.ErrorIs(t, pull.Err, dtlserrors.ErrDuplicateExtension)
+	require.ErrorIs(t, pull.Err, dtlserrors.ErrDuplicateExtension)
 	var got *alert.Alert
 	require.ErrorAs(t, pull.Err, &got)
 	assert.Equal(t, alert.IllegalParameter, got.Description)
@@ -349,7 +350,7 @@ func TestHandshakeCachePullRejectsUnexpectedMessageAtRequiredSequence(t *testing
 
 	pull := cache.FullPullMapItems(0, nil, dtlsflight.HandshakeCachePullRule{Typ: handshake.TypeClientHello, Epoch: 0, IsClient: true, Optional: false})
 	require.True(t, pull.Ready)
-	assert.ErrorIs(t, pull.Err, dtlserrors.ErrUnexpectedHandshakeMessage)
+	require.ErrorIs(t, pull.Err, dtlserrors.ErrUnexpectedHandshakeMessage)
 	var got *alert.Alert
 	require.ErrorAs(t, pull.Err, &got)
 	assert.Equal(t, alert.UnexpectedMessage, got.Description)
@@ -378,7 +379,7 @@ func TestHandshakeCachePullOptionalRules(t *testing.T) {
 
 		pull := cache.FullPullMapItems(0, nil, helloVerifyRule, serverHelloRule)
 		require.True(t, pull.Ready)
-		assert.ErrorIs(t, pull.Err, dtlserrors.ErrUnexpectedHandshakeMessage)
+		require.ErrorIs(t, pull.Err, dtlserrors.ErrUnexpectedHandshakeMessage)
 		var got *alert.Alert
 		require.ErrorAs(t, pull.Err, &got)
 		assert.Equal(t, alert.UnexpectedMessage, got.Description)
@@ -413,7 +414,7 @@ func TestHandshakeCacheFullPullMapOneOfItems(t *testing.T) {
 
 		pull := cache.FullPullMapOneOfItems(0, nil, rules...)
 		require.True(t, pull.Ready)
-		assert.ErrorIs(t, pull.Err, dtlserrors.ErrUnexpectedHandshakeMessage)
+		require.ErrorIs(t, pull.Err, dtlserrors.ErrUnexpectedHandshakeMessage)
 		var got *alert.Alert
 		require.ErrorAs(t, pull.Err, &got)
 		assert.Equal(t, alert.UnexpectedMessage, got.Description)
@@ -429,7 +430,7 @@ func TestHandshakeCacheFullPullMapOneOfItems(t *testing.T) {
 
 		pull := cache.FullPullMapOneOfItems(0, nil, rules...)
 		require.True(t, pull.Ready)
-		assert.ErrorIs(t, pull.Err, dtlserrors.ErrUnexpectedHandshakeMessage)
+		require.ErrorIs(t, pull.Err, dtlserrors.ErrUnexpectedHandshakeMessage)
 		var got *alert.Alert
 		require.ErrorAs(t, pull.Err, &got)
 		assert.Equal(t, alert.UnexpectedMessage, got.Description)
@@ -442,14 +443,14 @@ func TestHandshakeCachePullRejectsSequenceOverflow(t *testing.T) {
 	}
 	pull := dtlsflight.NewCache().FullPullMapItems(-1, nil, rule)
 	require.True(t, pull.Ready)
-	assert.ErrorIs(t, pull.Err, dtlserrors.ErrHandshakeSequenceOverflow)
+	require.ErrorIs(t, pull.Err, dtlserrors.ErrHandshakeSequenceOverflow)
 	var got *alert.Alert
 	require.ErrorAs(t, pull.Err, &got)
 	assert.Equal(t, alert.DecodeError, got.Description)
 
 	pull = dtlsflight.NewCache().FullPullMapOneOfItems(-1, nil, rule)
 	require.True(t, pull.Ready)
-	assert.ErrorIs(t, pull.Err, dtlserrors.ErrHandshakeSequenceOverflow)
+	require.ErrorIs(t, pull.Err, dtlserrors.ErrHandshakeSequenceOverflow)
 	got = nil
 	require.ErrorAs(t, pull.Err, &got)
 	assert.Equal(t, alert.DecodeError, got.Description)
@@ -543,7 +544,7 @@ func TestHandshakeCacheSessionHash(t *testing.T) {
 
 		cipherSuite := ciphersuite.ForID(cryptosuite.TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256)
 		verifyData, err := h.SessionHash(cipherSuite.HashFunc(), 0)
-		assert.NoError(t, err)
+		require.NoError(t, err)
 		assert.Equal(t, test.Expected, verifyData, "handshakeCacheSessionHash")
 	}
 }

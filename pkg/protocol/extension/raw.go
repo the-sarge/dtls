@@ -54,7 +54,7 @@ type PayloadUnmarshaller interface {
 
 // Raw is a lossless representation of an extension whose payload has not
 // been decoded. Data does not include the type or length fields.
-type Raw struct {
+type Raw struct { //nolint:recvcheck // Value receivers preserve exported interface satisfaction alongside pointer Unmarshal.
 	Type Type
 	Data []byte
 }

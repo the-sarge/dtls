@@ -102,7 +102,7 @@ func validateClientAuth(state *dtlsstate.State12, cfg *dtlsconfig.HandshakeConfi
 		return &alert.Alert{Level: alert.Fatal, Description: alert.BadCertificate}, dtlserrors.ErrClientCertificateNotVerified
 	}
 
-	return nil, nil //nolint:nilnil
+	return nil, nil //nolint:nilnil // No alert and no error signals normal flight progression.
 }
 
 // Retain progress while waiting for CertificateVerify and Finished.
@@ -119,7 +119,6 @@ func flight4ProcessClientFlight(state *dtlsstate.State12, cache *dtlsflight.Cach
 	if pull.Err != nil {
 		return false, nil, pull.Err
 	}
-	//nolint:nestif
 	if verify, hasVerify := pull.Messages[handshake.TypeCertificateVerify].(*handshake.MessageCertificateVerify); hasVerify {
 		if _, dtlsAlert, err := verifyClientCertificateMessage(state, cache, cfg, verify); err != nil {
 			return false, dtlsAlert, err
@@ -465,7 +464,7 @@ func serverCertificateFlight(state *dtlsstate.State12, cfg *dtlsconfig.Handshake
 		// an appropriate certificate to give to us.
 		var certificateAuthorities [][]byte
 		if cfg.ClientCAs != nil {
-			// nolint:staticcheck // ignoring tlsCert.RootCAs.Subjects is deprecated ERR
+			//nolint:staticcheck // ignoring tlsCert.RootCAs.Subjects is deprecated ERR
 			// because cert does not come from SystemCertPool and it's ok if certificate
 			// authorities is empty.
 			certificateAuthorities = cfg.ClientCAs.Subjects()
@@ -511,7 +510,7 @@ func unsignedServerKeyExchange(state *dtlsstate.State12, identityHint []byte) *h
 
 func serverCIDExtension(state *dtlsstate.State12, cfg *dtlsconfig.HandshakeConfig, offer negotiation.ClientHelloSnapshot) (*extension.ConnectionID, error) {
 	if cfg.ConnectionIDGenerator == nil || !offer.Offered(extension.TypeConnectionID) {
-		return nil, nil //nolint:nilnil // No extension is a successful outcome.
+		return nil, nil //nolint:nilnil // Omitting the optional CID extension is a valid outcome.
 	}
 	cid := state.LocalConnectionID()
 	if !state.LocalCIDOffered {

@@ -144,7 +144,7 @@ func (m *Manager) Reserve(addr, activeAddr net.Addr, wireBytes int) error {
 	if path.receivedBytes > math.MaxUint64/3 {
 		limit = math.MaxUint64
 	}
-	wireBytesUint64 := uint64(wireBytes) //nolint:gosec
+	wireBytesUint64 := uint64(wireBytes) //nolint:gosec // Caller (connection_id.go) passes len(raw), which is a non-negative datagram size.
 	if path.sentBytes >= limit || wireBytesUint64 > limit-path.sentBytes {
 		return dtlserrors.ErrAntiAmplificationLimit
 	}

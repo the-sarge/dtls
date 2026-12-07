@@ -14,7 +14,7 @@ import (
 // cryptographic context
 //
 // https://datatracker.ietf.org/doc/html/rfc8446#section-4.3.1
-type MessageEncryptedExtensions struct {
+type MessageEncryptedExtensions struct { //nolint:recvcheck // Value receivers preserve exported interface satisfaction alongside pointer Unmarshal.
 	Extensions []extension.Value
 }
 

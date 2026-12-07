@@ -6,8 +6,10 @@ package handshake
 import (
 	"testing"
 
-	"github.com/pion/dtls/v4/pkg/protocol"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/pion/dtls/v4/pkg/protocol"
 )
 
 func TestHandshakeMessageHelloVerifyRequest(t *testing.T) {
@@ -15,10 +17,10 @@ func TestHandshakeMessageHelloVerifyRequest(t *testing.T) {
 	parsedHelloVerifyRequest := &MessageHelloVerifyRequest{Version: protocol.Version1_0, Cookie: []byte{0x25, 0xfb, 0xee, 0xb3, 0x7c, 0x95, 0xcf, 0x00, 0xeb, 0xad, 0xe2, 0xef, 0xc7, 0xfd, 0xbb, 0xed, 0xf7, 0x1f, 0x6c, 0xcd}}
 
 	h := &MessageHelloVerifyRequest{}
-	assert.NoError(t, h.Unmarshal(rawHelloVerifyRequest))
+	require.NoError(t, h.Unmarshal(rawHelloVerifyRequest))
 	assert.Equal(t, parsedHelloVerifyRequest, h)
 
 	raw, err := h.Marshal()
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.Equal(t, rawHelloVerifyRequest, raw)
 }

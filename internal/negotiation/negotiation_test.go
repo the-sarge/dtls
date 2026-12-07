@@ -7,6 +7,9 @@ import (
 	"bytes"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	dtlserrors "github.com/pion/dtls/v4/internal/errors"
 	"github.com/pion/dtls/v4/pkg/crypto/elliptic"
 	"github.com/pion/dtls/v4/pkg/protocol"
@@ -15,8 +18,6 @@ import (
 	extension12 "github.com/pion/dtls/v4/pkg/protocol/extension/dtls12"
 	extension13 "github.com/pion/dtls/v4/pkg/protocol/extension/dtls13"
 	"github.com/pion/dtls/v4/pkg/protocol/handshake"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 const unknownExtensionType extension.Type = 0xfefe
@@ -53,7 +54,7 @@ func TestFinalizeClientHelloDetachesHookValues(t *testing.T) {
 	var hookResult *handshake.MessageClientHello
 
 	final, snapshot, err := FinalizeClientHello(base, func(ch handshake.MessageClientHello) handshake.Message {
-		raw := ch.Extensions[0].(extension.Raw) //nolint:forcetypeassert
+		raw := ch.Extensions[0].(extension.Raw)
 		raw.Data[0] = 0x20
 		ch.Extensions[0] = raw
 		hookResult = &ch
@@ -63,9 +64,9 @@ func TestFinalizeClientHelloDetachesHookValues(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []byte{0x10}, input)
 
-	hookRaw := hookResult.Extensions[0].(extension.Raw) //nolint:forcetypeassert
+	hookRaw := hookResult.Extensions[0].(extension.Raw)
 	hookRaw.Data[0] = 0xff
-	finalRaw := final.Extensions[0].(extension.Raw) //nolint:forcetypeassert
+	finalRaw := final.Extensions[0].(extension.Raw)
 	assert.Equal(t, []byte{0x20}, finalRaw.Data)
 	snapshotRaw, ok := snapshot.Extension(unknownExtensionType)
 	require.True(t, ok)

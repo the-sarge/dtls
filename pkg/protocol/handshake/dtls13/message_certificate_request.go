@@ -7,17 +7,18 @@ import (
 	"bytes"
 	"encoding/binary"
 
+	"golang.org/x/crypto/cryptobyte"
+
 	dtlserrors "github.com/pion/dtls/v4/internal/errors"
 	"github.com/pion/dtls/v4/internal/handshakewire"
 	"github.com/pion/dtls/v4/pkg/protocol/extension"
-	"golang.org/x/crypto/cryptobyte"
 )
 
 // MessageCertificateRequest represents the CertificateRequest handshake message for DTLS 1.3.
 // This message is used by the server to request a certificate from the client.
 //
 // https://datatracker.ietf.org/doc/html/rfc8446#section-4.3.2
-type MessageCertificateRequest struct {
+type MessageCertificateRequest struct { //nolint:recvcheck // Value receivers preserve exported interface satisfaction alongside pointer Unmarshal.
 	// CertificateRequestContext is an opaque value that the server creates
 	// to bind the client's certificate to the handshake context.
 	CertificateRequestContext []byte

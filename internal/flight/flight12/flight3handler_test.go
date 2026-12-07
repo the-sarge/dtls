@@ -8,6 +8,10 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/pion/logging"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	"github.com/pion/dtls/v4/internal/ciphersuite"
 	dtlsconfig "github.com/pion/dtls/v4/internal/config"
 	dtlserrors "github.com/pion/dtls/v4/internal/errors"
@@ -21,9 +25,6 @@ import (
 	"github.com/pion/dtls/v4/pkg/protocol/extension"
 	extension12 "github.com/pion/dtls/v4/pkg/protocol/extension/dtls12"
 	"github.com/pion/dtls/v4/pkg/protocol/handshake"
-	"github.com/pion/logging"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 func TestFlight3Downgrade(t *testing.T) {
@@ -154,8 +155,8 @@ func TestFlight3RejectsUnsolicitedServerHelloExtension(t *testing.T) {
 	_, dtlsAlert, err := parseForTest(
 		t, Flight3, context.Background(), nil, state, cache, &dtlsconfig.HandshakeConfig{},
 	)
-	assert.ErrorIs(t, err, dtlserrors.ErrInvalidServerHello)
-	assert.ErrorIs(t, err, dtlserrors.ErrUnsolicitedExtension)
+	require.ErrorIs(t, err, dtlserrors.ErrInvalidServerHello)
+	require.ErrorIs(t, err, dtlserrors.ErrUnsolicitedExtension)
 	assert.Equal(t, &alert.Alert{Level: alert.Fatal, Description: alert.UnsupportedExtension}, dtlsAlert)
 }
 

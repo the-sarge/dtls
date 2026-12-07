@@ -6,10 +6,11 @@ package fragmentbuffer
 import (
 	"testing"
 
-	dtlserrors "github.com/pion/dtls/v4/internal/errors"
-	"github.com/pion/dtls/v4/pkg/protocol/handshake"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	dtlserrors "github.com/pion/dtls/v4/internal/errors"
+	"github.com/pion/dtls/v4/pkg/protocol/handshake"
 )
 
 func TestFragmentBuffer(t *testing.T) {
@@ -64,7 +65,7 @@ func TestFragmentBuffer(t *testing.T) {
 		fragmentBuffer := New()
 		for _, frag := range test.In {
 			_, err := fragmentBuffer.Push(test.Epoch, frag)
-			assert.NoError(t, err)
+			require.NoError(t, err)
 		}
 
 		for _, expected := range test.Expected {
@@ -87,7 +88,7 @@ func TestFragmentBuffer_Overflow(t *testing.T) {
 
 	large := marshalHandshakeContent(t, handshake.Header{Type: handshake.TypeCertificate, Length: fragmentBufferMaxSize, MessageSequence: 1, FragmentLength: fragmentBufferMaxSize})
 	_, err = fragmentBuffer.Push(0, large)
-	assert.ErrorIs(t, err, dtlserrors.ErrFragmentBufferOverflow,
+	require.ErrorIs(t, err, dtlserrors.ErrFragmentBufferOverflow,
 		"Pushing a large buffer should return an overflow error")
 
 	content, epoch := fragmentBuffer.Pop()
@@ -250,7 +251,7 @@ func TestFragmentBuffer_InvalidFragmentDoesNotMutateCache(t *testing.T) {
 				candidate[len(candidate)-1] = 1
 			}
 			_, err = fragmentBuffer.Push(test.epoch, candidate)
-			assert.ErrorIs(t, err, dtlserrors.ErrInvalidPacket)
+			require.ErrorIs(t, err, dtlserrors.ErrInvalidPacket)
 			assert.Equal(t, 2, fragmentBuffer.totalBufferSize)
 			assert.Equal(t, 1, fragmentBuffer.totalFragmentCount)
 			require.Len(t, fragmentBuffer.cache, 1)
@@ -279,7 +280,7 @@ func TestFragmentBuffer_InvalidMetadataWithinBatchDoesNotCommit(t *testing.T) {
 	second.FragmentOffset = 2
 
 	_, err := fragmentBuffer.Push(7, marshalHandshakeContent(t, first, second))
-	assert.ErrorIs(t, err, dtlserrors.ErrInvalidPacket)
+	require.ErrorIs(t, err, dtlserrors.ErrInvalidPacket)
 	assert.Empty(t, fragmentBuffer.cache)
 	assert.Zero(t, fragmentBuffer.totalBufferSize)
 	assert.Zero(t, fragmentBuffer.totalFragmentCount)
@@ -297,7 +298,7 @@ func TestFragmentBuffer_OverlapWithinBatchDoesNotCommit(t *testing.T) {
 	second.FragmentLength = 2
 
 	_, err := fragmentBuffer.Push(7, marshalHandshakeContent(t, first, second))
-	assert.ErrorIs(t, err, dtlserrors.ErrInvalidPacket)
+	require.ErrorIs(t, err, dtlserrors.ErrInvalidPacket)
 	assert.Empty(t, fragmentBuffer.cache)
 	assert.Zero(t, fragmentBuffer.totalBufferSize)
 	assert.Zero(t, fragmentBuffer.totalFragmentCount)
@@ -309,7 +310,7 @@ func TestFragmentBuffer_ExactDuplicateDoesNotConsumeResources(t *testing.T) {
 	for i := range headers {
 		headers[i] = handshake.Header{
 			Type:            handshake.TypeCertificate,
-			MessageSequence: uint16(i), //nolint:gosec // The test count is bounded to 1000.
+			MessageSequence: uint16(i),
 		}
 	}
 	content := marshalHandshakeContent(t, headers...)
@@ -332,12 +333,12 @@ func TestFragmentBuffer_CountOverflowDoesNotCommit(t *testing.T) {
 	for i := range headers {
 		headers[i] = handshake.Header{
 			Type:            handshake.TypeCertificate,
-			MessageSequence: uint16(i), //nolint:gosec // The test count is bounded to 1001.
+			MessageSequence: uint16(i),
 		}
 	}
 
 	_, err := fragmentBuffer.Push(0, marshalHandshakeContent(t, headers...))
-	assert.ErrorIs(t, err, dtlserrors.ErrFragmentBufferOverflow)
+	require.ErrorIs(t, err, dtlserrors.ErrFragmentBufferOverflow)
 	assert.Empty(t, fragmentBuffer.cache)
 	assert.Zero(t, fragmentBuffer.totalBufferSize)
 	assert.Zero(t, fragmentBuffer.totalFragmentCount)

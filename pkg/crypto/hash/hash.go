@@ -6,8 +6,8 @@ package hash
 
 import (
 	"crypto"
-	"crypto/md5"  //nolint:gosec
-	"crypto/sha1" //nolint:gosec
+	"crypto/md5"  //nolint:gosec // Required for DTLS 1.2 handshake hash algorithm registry.
+	"crypto/sha1" //nolint:gosec // Required for DTLS 1.2 handshake hash algorithm registry.
 	"crypto/sha256"
 	"crypto/sha512"
 )

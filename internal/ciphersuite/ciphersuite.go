@@ -5,7 +5,7 @@
 package ciphersuite
 
 import (
-	"crypto/sha1" //nolint:gosec
+	"crypto/sha1" //nolint:gosec // Required for RFC 5246 DTLS 1.2 HMAC-SHA1 cipher suites.
 	"crypto/sha256"
 	"crypto/sha512"
 	"hash"
@@ -36,6 +36,7 @@ func (s suiteMetadata) HashFunc() func() hash.Hash              { return s.hashF
 func (s suiteMetadata) AuthenticationType() cryptosuite.AuthenticationType {
 	return s.authentication
 }
+
 func (s suiteMetadata) KeyExchangeAlgorithm() cryptosuite.KeyExchangeAlgorithm { return s.keyExchange }
 func (s suiteMetadata) ECC() bool                                              { return s.ecc }
 
@@ -63,7 +64,7 @@ func newSuite12(id cryptosuite.ID, certificateType clientcertificate.Type, keyEx
 	}
 
 	return &suite12{
-		suiteMetadata: suiteMetadata{id: id, certificateType: certificateType, hashFunc: hashFunc, authentication: authentication, keyExchange: keyExchange, ecc: keyExchange.Has(cryptosuite.KeyExchangeAlgorithmEcdhe)},
+		id: id, certificateType: certificateType, hashFunc: hashFunc, authentication: authentication, keyExchange: keyExchange, ecc: keyExchange.Has(cryptosuite.KeyExchangeAlgorithmEcdhe),
 		algorithm:     algorithm,
 		keyLen:        keyLen,
 		recordMACHash: recordMACHash,
@@ -196,7 +197,7 @@ func newSuite13(
 	algorithm protectionAlgorithm13,
 	keyLen int,
 ) *suite13 {
-	return &suite13{suiteMetadata: suiteMetadata{id: id, hashFunc: hashFunc, authentication: cryptosuite.AuthenticationTypeAnonymous, keyExchange: cryptosuite.KeyExchangeAlgorithmNone, ecc: true}, algorithm: algorithm, keyLen: keyLen}
+	return &suite13{id: id, hashFunc: hashFunc, authentication: cryptosuite.AuthenticationTypeAnonymous, keyExchange: cryptosuite.KeyExchangeAlgorithmNone, ecc: true, algorithm: algorithm, keyLen: keyLen}
 }
 
 // UsageLimits reports advisory AEAD recommendations for DTLS 1.3.
@@ -237,7 +238,6 @@ func (s *suite13) NewTrafficProtection(
 	}
 }
 
-//nolint:gochecknoglobals
 var builtinCipherSuites = map[cryptosuite.ID]cryptosuite.Suite{
 	cryptosuite.TLS_ECDHE_ECDSA_WITH_AES_128_CCM:              newSuite12(cryptosuite.TLS_ECDHE_ECDSA_WITH_AES_128_CCM, clientcertificate.ECDSASign, cryptosuite.KeyExchangeAlgorithmEcdhe, sha256.New, protection12CCM, 16, nil, ccmTagLength),
 	cryptosuite.TLS_ECDHE_ECDSA_WITH_AES_128_CCM_8:            newSuite12(cryptosuite.TLS_ECDHE_ECDSA_WITH_AES_128_CCM_8, clientcertificate.ECDSASign, cryptosuite.KeyExchangeAlgorithmEcdhe, sha256.New, protection12CCM, 16, nil, ccmTagLength8),

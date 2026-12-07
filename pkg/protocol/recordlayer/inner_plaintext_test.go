@@ -7,9 +7,10 @@ import (
 	"math"
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	dtlserrors "github.com/pion/dtls/v4/internal/errors"
 	"github.com/pion/dtls/v4/pkg/protocol"
-	"github.com/stretchr/testify/require"
 )
 
 func TestInnerPlaintextRoundTrip(t *testing.T) {

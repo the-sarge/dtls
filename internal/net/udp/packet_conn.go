@@ -25,10 +25,11 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/pion/transport/v5/deadline"
+
 	dtlserrors "github.com/pion/dtls/v4/internal/errors"
 	idtlsnet "github.com/pion/dtls/v4/internal/net"
 	dtlsnet "github.com/pion/dtls/v4/pkg/net"
-	"github.com/pion/transport/v5/deadline"
 )
 
 const (
@@ -86,7 +87,7 @@ func (l *listener) Accept() (net.PacketConn, net.Addr, error) {
 	select {
 	case c := <-l.acceptCh:
 
-		return c, c.raddr.Load().(net.Addr), nil //nolint:forcetypeassert
+		return c, c.raddr.Load().(net.Addr), nil //nolint:forcetypeassert // raddr atomic.Value only stores net.Addr values.
 
 	case <-l.readDoneCh:
 		err, _ := l.errRead.Load().(error)
@@ -464,7 +465,7 @@ func (c *PacketConn) WriteTo(payload []byte, addr net.Addr) (n int, err error) {
 // Close closes the conn and releases any Read calls.
 func (c *PacketConn) Close() error {
 	var err error
-	if !c.closing.Swap(true) { //nolint:nestif
+	if !c.closing.Swap(true) {
 		c.listener.connWG.Done()
 		close(c.doneCh)
 		c.listener.removeRoutes(c)

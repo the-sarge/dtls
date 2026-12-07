@@ -18,7 +18,7 @@ import (
 // client certificate.
 //
 // https://tools.ietf.org/html/rfc5246#section-7.4.8
-type MessageCertificateVerify struct {
+type MessageCertificateVerify struct { //nolint:recvcheck // Value receivers preserve exported interface satisfaction alongside pointer Unmarshal.
 	HashAlgorithm      hash.Algorithm
 	SignatureAlgorithm signature.Algorithm
 	Signature          []byte

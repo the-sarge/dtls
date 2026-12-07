@@ -44,7 +44,7 @@ const (
 type Keypair struct {
 	Curve      Curve
 	PublicKey  []byte
-	PrivateKey []byte //nolint:gosec // no real risk of exporting the private key.
+	PrivateKey []byte
 }
 
 // CurveType is used to represent the IANA registered curve types for TLS

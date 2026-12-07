@@ -6,15 +6,16 @@ package protocol
 import (
 	"encoding/binary"
 
-	dtlserrors "github.com/pion/dtls/v4/internal/errors"
 	"golang.org/x/crypto/cryptobyte"
+
+	dtlserrors "github.com/pion/dtls/v4/internal/errors"
 )
 
 // ACK is the DTLS 1.3 content type used to acknowledge receipt of
 // handshake records.
 //
 // https://datatracker.ietf.org/doc/html/rfc9147#section-7
-type ACK struct {
+type ACK struct { //nolint:recvcheck // Value receivers preserve exported interface satisfaction alongside pointer Unmarshal.
 	// Records is the list of RecordNumbers being acknowledged.
 	Records []RecordNumber
 }

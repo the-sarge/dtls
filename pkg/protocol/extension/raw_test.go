@@ -7,9 +7,10 @@ import (
 	"errors"
 	"testing"
 
-	dtlserrors "github.com/pion/dtls/v4/internal/errors"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	dtlserrors "github.com/pion/dtls/v4/internal/errors"
 )
 
 func TestRawListRoundTrip(t *testing.T) {
@@ -58,7 +59,7 @@ func TestParseListErrors(t *testing.T) {
 
 func TestMarshalListBounds(t *testing.T) {
 	_, err := MarshalList([]Value{Raw{Type: 1, Data: make([]byte, 0x10000)}})
-	assert.ErrorIs(t, err, dtlserrors.ErrInvalidExtensionsLength)
+	require.ErrorIs(t, err, dtlserrors.ErrInvalidExtensionsLength)
 
 	_, err = MarshalList([]Value{Raw{Type: 1, Data: make([]byte, 0xffff)}})
 	assert.ErrorIs(t, err, dtlserrors.ErrInvalidExtensionsLength)
@@ -87,14 +88,14 @@ func TestMarshalListTo(t *testing.T) {
 
 func TestMarshalListToErrors(t *testing.T) {
 	_, err := MarshalListTo([]byte{0x00}, nil)
-	assert.ErrorIs(t, err, dtlserrors.ErrBufferTooSmall)
+	require.ErrorIs(t, err, dtlserrors.ErrBufferTooSmall)
 
 	_, err = MarshalListTo(make([]byte, 2), []Value{nil})
-	assert.ErrorIs(t, err, dtlserrors.ErrNilExtension)
+	require.ErrorIs(t, err, dtlserrors.ErrNilExtension)
 
 	values := []Value{Raw{Type: 1, Data: []byte{0x01}}}
 	_, err = MarshalListTo(make([]byte, MarshalListSize(values)-1), values)
-	assert.ErrorIs(t, err, dtlserrors.ErrBufferTooSmall)
+	require.ErrorIs(t, err, dtlserrors.ErrBufferTooSmall)
 
 	_, err = MarshalListTo(make([]byte, 2), []Value{Raw{Type: 1, Data: make([]byte, 0x10000)}})
 	assert.ErrorIs(t, err, dtlserrors.ErrInvalidExtensionsLength)
@@ -111,7 +112,7 @@ func (f failingValue) MarshalData() ([]byte, error) {
 }
 
 func TestMarshalListToReportsOnlyWrittenPrefix(t *testing.T) {
-	marshalErr := errors.New("extension marshal failed") //nolint:err113
+	marshalErr := errors.New("extension marshal failed")
 	first := Raw{Type: 0xface, Data: []byte{0x01}}
 	firstWire, err := MarshalList([]Value{first})
 	require.NoError(t, err)
@@ -151,7 +152,7 @@ func TestMarshalListToReportsOnlyWrittenPrefix(t *testing.T) {
 
 			n, err := MarshalListTo(out, []Value{first, test.second})
 
-			assert.ErrorIs(t, err, test.err)
+			require.ErrorIs(t, err, test.err)
 			assert.Equal(t, partialLen, n)
 			assert.Equal(t, firstWire, out[:n])
 		})
@@ -180,7 +181,7 @@ func TestMarshalListRejectsMismatchedPayloadSize(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			_, err := MarshalList([]Value{test.value})
-			assert.ErrorIs(t, err, dtlserrors.ErrLengthMismatch)
+			require.ErrorIs(t, err, dtlserrors.ErrLengthMismatch)
 
 			out := make([]byte, 16)
 			for i := range out {
@@ -188,7 +189,7 @@ func TestMarshalListRejectsMismatchedPayloadSize(t *testing.T) {
 			}
 			n, err := MarshalListTo(out, []Value{test.value})
 			assert.Equal(t, 2, n)
-			assert.ErrorIs(t, err, dtlserrors.ErrLengthMismatch)
+			require.ErrorIs(t, err, dtlserrors.ErrLengthMismatch)
 			assert.Equal(t, []byte{0x00, 0x00}, out[:n])
 			assert.Equal(t, []byte{0xaa, 0xaa}, out[n:n+2])
 		})

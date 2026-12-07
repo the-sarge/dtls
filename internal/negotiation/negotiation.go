@@ -52,10 +52,10 @@ type ClientHelloSnapshots struct {
 }
 
 // Initial returns the initial offer.
-func (s ClientHelloSnapshots) Initial() ClientHelloSnapshot { return s.initial }
+func (s *ClientHelloSnapshots) Initial() ClientHelloSnapshot { return s.initial }
 
 // Current returns the most recent offer.
-func (s ClientHelloSnapshots) Current() ClientHelloSnapshot { return s.current }
+func (s *ClientHelloSnapshots) Current() ClientHelloSnapshot { return s.current }
 
 // Reset removes all retained offers.
 func (s *ClientHelloSnapshots) Reset() { *s = ClientHelloSnapshots{} }

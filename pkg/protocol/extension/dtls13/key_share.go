@@ -19,7 +19,7 @@ type KeyShareEntry struct {
 }
 
 // ClientKeyShare is the ClientHello key_share payload.
-type ClientKeyShare struct {
+type ClientKeyShare struct { //nolint:recvcheck // Value receivers preserve exported interface satisfaction alongside pointer Unmarshal.
 	Shares []KeyShareEntry
 }
 
@@ -66,7 +66,7 @@ func (c *ClientKeyShare) UnmarshalData(data []byte) error {
 }
 
 // ServerKeyShare is the ServerHello key_share payload.
-type ServerKeyShare struct {
+type ServerKeyShare struct { //nolint:recvcheck // Value receivers preserve exported interface satisfaction alongside pointer Unmarshal.
 	Share KeyShareEntry
 }
 
@@ -93,7 +93,7 @@ func (s *ServerKeyShare) UnmarshalData(data []byte) error {
 }
 
 // RetryKeyShare is the HelloRetryRequest key_share payload.
-type RetryKeyShare struct {
+type RetryKeyShare struct { //nolint:recvcheck // Value receivers preserve exported interface satisfaction alongside pointer Unmarshal.
 	SelectedGroup elliptic.Curve
 }
 

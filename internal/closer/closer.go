@@ -11,7 +11,7 @@ import (
 
 // Closer allows for each signaling a channel for shutdown.
 type Closer struct {
-	ctx       context.Context //nolint:containedctx
+	ctx       context.Context
 	closeFunc func()
 }
 

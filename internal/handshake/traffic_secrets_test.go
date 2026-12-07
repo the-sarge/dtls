@@ -12,12 +12,13 @@ import (
 	"hash"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	"github.com/pion/dtls/v4/internal/ech"
 	dtlserrors "github.com/pion/dtls/v4/internal/errors"
 	dtlsflight13 "github.com/pion/dtls/v4/internal/flight/flight13"
 	"github.com/pion/dtls/v4/pkg/protocol/handshake"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 func TestDeriveEarlyTrafficSecret(t *testing.T) {
@@ -199,7 +200,7 @@ func TestKeySchedule13RegressionVectors(t *testing.T) {
 			require.NoError(t, err)
 			expectedServerFinished := decodeRegressionHex(t, test.serverFinished)
 			assert.Equal(t, expectedServerFinished, serverFinished)
-			assert.NoError(t, verifyFinishedData(test.hash, schedule.HandshakeTrafficSecrets.Server, decodeRegressionHex(t, test.serverFinishedHash), expectedServerFinished))
+			require.NoError(t, verifyFinishedData(test.hash, schedule.HandshakeTrafficSecrets.Server, decodeRegressionHex(t, test.serverFinishedHash), expectedServerFinished))
 
 			clientFinished, err := finishedVerifyData(test.hash, schedule.HandshakeTrafficSecrets.Client, decodeRegressionHex(t, test.clientFinishedHash))
 			require.NoError(t, err)

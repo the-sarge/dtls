@@ -6,11 +6,12 @@ package handshake
 import (
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	dtlserrors "github.com/pion/dtls/v4/internal/errors"
 	"github.com/pion/dtls/v4/pkg/protocol/extension"
 	extension13 "github.com/pion/dtls/v4/pkg/protocol/extension/dtls13"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 func TestMessageNewSessionTicket(t *testing.T) {
@@ -60,12 +61,12 @@ func TestMessageNewSessionTicketMarshalErrors(t *testing.T) {
 	for name, message := range tests {
 		t.Run(name, func(t *testing.T) {
 			raw, err := message.Marshal()
-			assert.Error(t, err)
+			require.Error(t, err)
 			assert.Nil(t, raw)
 
 			out := []byte{0xaa, 0xbb, 0xcc}
 			n, err := message.MarshalTo(out)
-			assert.Error(t, err)
+			require.Error(t, err)
 			assert.Zero(t, n)
 			assert.Equal(t, []byte{0xaa, 0xbb, 0xcc}, out)
 		})
@@ -95,7 +96,7 @@ func TestMessageNewSessionTicketUnmarshalErrors(t *testing.T) {
 				Ticket:         []byte("preserved"),
 			}
 			err := message.Unmarshal(raw)
-			assert.Error(t, err)
+			require.Error(t, err)
 			assert.Equal(t, uint32(42), message.TicketLifetime)
 			assert.Equal(t, []byte("preserved"), message.Ticket)
 		})

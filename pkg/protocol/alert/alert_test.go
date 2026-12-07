@@ -6,8 +6,10 @@ package alert
 import (
 	"testing"
 
-	dtlserrors "github.com/pion/dtls/v4/internal/errors"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	dtlserrors "github.com/pion/dtls/v4/internal/errors"
 )
 
 func TestAlert(t *testing.T) {
@@ -33,7 +35,7 @@ func TestAlert(t *testing.T) {
 		},
 	} {
 		a := &Alert{}
-		assert.ErrorIs(t, a.Unmarshal(test.Data), test.WantUnmarshalError)
+		require.ErrorIs(t, a.Unmarshal(test.Data), test.WantUnmarshalError)
 		assert.Equal(t, test.Want, a)
 
 		if test.WantUnmarshalError != nil {
@@ -41,12 +43,12 @@ func TestAlert(t *testing.T) {
 		}
 
 		data, marshalErr := a.Marshal()
-		assert.NoError(t, marshalErr)
+		require.NoError(t, marshalErr)
 		assert.Equal(t, test.Data, data)
 	}
 }
 
 func TestCertificateRequiredDescription(t *testing.T) {
-	assert.Equal(t, Description(116), CertificateRequired)
+	assert.Equal(t, CertificateRequired, Description(116))
 	assert.Equal(t, "CertificateRequired", CertificateRequired.String())
 }

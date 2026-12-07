@@ -12,6 +12,8 @@ import (
 	"maps"
 	"slices"
 
+	"golang.org/x/crypto/cryptobyte"
+
 	dtlsconfig "github.com/pion/dtls/v4/internal/config"
 	dtlserrors "github.com/pion/dtls/v4/internal/errors"
 	dtlsflight "github.com/pion/dtls/v4/internal/flight"
@@ -21,7 +23,6 @@ import (
 	"github.com/pion/dtls/v4/pkg/crypto/ciphersuite"
 	"github.com/pion/dtls/v4/pkg/protocol"
 	"github.com/pion/dtls/v4/pkg/protocol/handshake"
-	"golang.org/x/crypto/cryptobyte"
 )
 
 // tlsHandshakeHeaderLength is the TLS 1.3 transcript handshake header length.

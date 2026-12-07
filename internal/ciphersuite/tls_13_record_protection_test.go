@@ -10,19 +10,20 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	dtlserrors "github.com/pion/dtls/v4/internal/errors"
 	"github.com/pion/dtls/v4/internal/recordwire"
 	cryptosuite "github.com/pion/dtls/v4/pkg/crypto/ciphersuite"
 	"github.com/pion/dtls/v4/pkg/protocol"
 	"github.com/pion/dtls/v4/pkg/protocol/recordlayer"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 type tls13RecordProtectionSuite = cryptosuite.TrafficSuite
 
 func testSuite13(id cryptosuite.ID) tls13RecordProtectionSuite {
-	return ForID(id).(tls13RecordProtectionSuite) //nolint:forcetypeassert // test registry is fixed.
+	return ForID(id).(tls13RecordProtectionSuite)
 }
 
 type recordProtectionPair13 struct {
@@ -36,7 +37,7 @@ func (r *recordProtectionPair13) seal(header recordlayer.CiphertextConfig, seque
 		return sealedTestRecord{}, err
 	}
 
-	header.SequenceNumber = uint16(sequenceNumber) //nolint:gosec
+	header.SequenceNumber = uint16(sequenceNumber) //nolint:gosec // Test helper constructs 16-bit DTLS 1.3 sequence numbers.
 	header.TwoByteSequence = true
 	header.LengthPresent = true
 	protectedLen := len(innerPlaintext) + r.local.aead.Overhead()

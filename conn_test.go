@@ -16,6 +16,14 @@ import (
 	"testing"
 	"time"
 
+	"github.com/pion/logging"
+	"github.com/pion/transport/v5/deadline"
+	"github.com/pion/transport/v5/dpipe"
+	"github.com/pion/transport/v5/netctx"
+	"github.com/pion/transport/v5/test"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	"github.com/pion/dtls/v4/internal/ciphersuite"
 	"github.com/pion/dtls/v4/internal/closer"
 	dtlsconfig "github.com/pion/dtls/v4/internal/config"
@@ -38,13 +46,6 @@ import (
 	"github.com/pion/dtls/v4/pkg/protocol/handshake"
 	handshake12 "github.com/pion/dtls/v4/pkg/protocol/handshake/dtls12"
 	"github.com/pion/dtls/v4/pkg/protocol/recordlayer"
-	"github.com/pion/logging"
-	"github.com/pion/transport/v5/deadline"
-	"github.com/pion/transport/v5/dpipe"
-	"github.com/pion/transport/v5/netctx"
-	"github.com/pion/transport/v5/test"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 func defaultCipherSuites() []cryptosuite.Suite {
@@ -120,10 +121,10 @@ func TestSequenceNumberOverflow(t *testing.T) {
 
 		dtlsstate.CommonState(ca.state).SetLocalSequenceNumber(1, recordlayer.MaxSequenceNumber)
 		n, werr := ca.Write(make([]byte, 100))
-		assert.NoError(t, werr, "Write must send message with maximum sequence number")
+		require.NoError(t, werr, "Write must send message with maximum sequence number")
 		assert.Equal(t, 100, n)
 		n, werr = ca.Write(make([]byte, 100))
-		assert.ErrorIs(t, werr, dtlserrors.ErrSequenceNumberOverflow, "Write must abandonsend message with maximum sequence number")
+		require.ErrorIs(t, werr, dtlserrors.ErrSequenceNumberOverflow, "Write must abandonsend message with maximum sequence number")
 		assert.Zero(t, n)
 
 		assert.NoError(t, ca.Close())
@@ -131,7 +132,7 @@ func TestSequenceNumberOverflow(t *testing.T) {
 	})
 	t.Run("Handshake", func(t *testing.T) {
 		ca, cb, err := pipeMemory()
-		assert.NoError(t, err)
+		require.NoError(t, err)
 
 		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 		defer cancel()
@@ -140,7 +141,7 @@ func TestSequenceNumberOverflow(t *testing.T) {
 
 		// Try to send handshake packet.
 		werr := ca.writePackets(ctx, []*dtlsflight.Outbound{{Content: &handshake.Handshake{Message: &handshake.MessageClientHello{Version: protocol.Version1_2, Cookie: make([]byte, 64), CipherSuiteIDs: cipherSuiteIDs(defaultCipherSuites()), CompressionMethods: dtlsflight.DefaultCompressionMethods()}}}})
-		assert.ErrorIs(t, werr, dtlserrors.ErrSequenceNumberOverflow, "Connection must fail when handshake packet reaches maximum sequence num")
+		require.ErrorIs(t, werr, dtlserrors.ErrSequenceNumberOverflow, "Connection must fail when handshake packet reaches maximum sequence num")
 		assert.NoError(t, ca.Close())
 		assert.NoError(t, cb.Close())
 	})
@@ -152,13 +153,13 @@ type packetTestConn struct {
 }
 
 func (c *packetTestConn) ReadFrom(p []byte) (int, net.Addr, error) {
-	n, err := c.Conn.Read(p)
+	n, err := c.Read(p)
 
 	return n, c.remoteAddr, err
 }
 
 func (c *packetTestConn) WriteTo(p []byte, _ net.Addr) (int, error) {
-	return c.Conn.Write(p)
+	return c.Write(p)
 }
 
 func (c *packetTestConn) RemoteAddr() net.Addr { return c.remoteAddr }
@@ -289,7 +290,6 @@ func handshakePair(t *testing.T, clientOpts []ClientOption, serverOpts []ServerO
 	return clientResult, serverResult
 }
 
-//nolint:unused // Used by Go 1.25+ tests in sync_test.go.
 func sendClientHello(cookie []byte, ca net.Conn, sequenceNumber uint64, extensions []extension.Value, cipherSuiteIDsOverride ...uint16) error {
 	cipherSuites := cipherSuiteIDsOverride
 	if len(cipherSuites) == 0 {
@@ -395,7 +395,7 @@ func TestExportKeyingMaterial(t *testing.T) {
 			state, ok := conn.ConnectionState()
 			require.True(t, ok)
 			_, err := state.ExportKeyingMaterial(exportLabel, nil, 10)
-			assert.ErrorIs(t, err, dtlserrors.ErrHandshakeInProgress)
+			require.ErrorIs(t, err, dtlserrors.ErrHandshakeInProgress)
 
 			conn.setLocalEpoch(1)
 			for _, role := range []struct {
@@ -420,7 +420,7 @@ func TestExportKeyingMaterial(t *testing.T) {
 					assert.NotEqual(t, keyingMaterial, otherMaterial)
 
 					contextMaterial, err := state.ExportKeyingMaterial(exportLabel, []byte{0x00}, 10)
-					assert.ErrorIs(t, err, tt.contextErr)
+					require.ErrorIs(t, err, tt.contextErr)
 					if tt.contextErr == nil {
 						assert.Len(t, contextMaterial, 10)
 						assert.NotEqual(t, keyingMaterial, contextMaterial)
@@ -480,7 +480,7 @@ func testVersionNegotiationHandshakeConfig13(t *testing.T) *dtlsconfig.Handshake
 		protocol.Version1_3,
 		protocol.Version1_3,
 	)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 
 	loggerFactory := logging.NewDefaultLoggerFactory()
 
@@ -547,7 +547,7 @@ func TestPickVersionFromServerResponseRejectsHelloRetryRequestWithoutSupportedVe
 
 	ok, err := conn.pickVersionFromServerResponse()
 
-	assert.ErrorIs(t, err, dtlserrors.ErrMissingSupportedVersionsExtension)
+	require.ErrorIs(t, err, dtlserrors.ErrMissingSupportedVersionsExtension)
 	var classified *alert.Alert
 	require.ErrorAs(t, err, &classified)
 	assert.Equal(t, alert.MissingExtension, classified.Description)
@@ -572,7 +572,7 @@ func TestPickVersionFromServerResponseRejectsUnexpectedMessage(t *testing.T) {
 
 	ok, err := conn.pickVersionFromServerResponse()
 
-	assert.ErrorIs(t, err, dtlserrors.ErrUnexpectedHandshakeMessage)
+	require.ErrorIs(t, err, dtlserrors.ErrUnexpectedHandshakeMessage)
 	var classified *alert.Alert
 	require.ErrorAs(t, err, &classified)
 	assert.Equal(t, alert.UnexpectedMessage, classified.Description)
@@ -591,7 +591,7 @@ func TestPickVersionFromServerResponsePreservesDecodeAlert(t *testing.T) {
 
 	ok, err := conn.pickVersionFromServerResponse()
 
-	assert.ErrorIs(t, err, dtlserrors.ErrBufferTooSmall)
+	require.ErrorIs(t, err, dtlserrors.ErrBufferTooSmall)
 	var classified *alert.Alert
 	require.ErrorAs(t, err, &classified)
 	assert.Equal(t, alert.DecodeError, classified.Description)
@@ -638,7 +638,7 @@ func TestSelectRemoteVersionActivatesChosenState(t *testing.T) {
 		},
 	}
 	err := conn.selectRemoteVersion([]protocol.Version{protocol.Version1_3})
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	state13, ok := conn.state.(*dtlsstate.State13)
 	assert.True(t, ok)
 	assert.Equal(t, 3, state13.HandshakeSendSequence)
@@ -646,7 +646,7 @@ func TestSelectRemoteVersionActivatesChosenState(t *testing.T) {
 	assert.Equal(t, protocol.Version1_3, dtlsstate.CommonState(conn.state).LocalVersion)
 
 	err = conn.selectRemoteVersion([]protocol.Version{protocol.Version1_2})
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	state12, ok := conn.state.(*dtlsstate.State12)
 	assert.True(t, ok)
 	assert.Equal(t, 3, state12.HandshakeSendSequence)
@@ -747,7 +747,7 @@ func TestHandleIncomingPacket13RejectsFixedHandshakeEpoch(t *testing.T) {
 	conn.setRemoteEpoch(0)
 
 	rawPacket, err := marshalTestRecord(recordlayer.RecordConfig{Version: protocol.Version1_2, Epoch: uint16(dtlsflight13.EpochHandshake), SequenceNumber: 0}, &handshake.Handshake{Header: handshake.Header{MessageSequence: 1}, Message: &handshake.MessageEncryptedExtensions{}})
-	assert.NoError(t, err)
+	require.NoError(t, err)
 
 	bufferLease := &readBufferLease{conn: conn, recyclableReadBuffer: &rawPacket}
 	outcome, err := conn.handleIncomingPacket(
@@ -757,7 +757,7 @@ func TestHandleIncomingPacket13RejectsFixedHandshakeEpoch(t *testing.T) {
 		bufferLease,
 		false,
 	)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.Nil(t, outcome.responseAlert)
 	assert.False(t, outcome.containsHandshake)
 	assert.False(t, outcome.retransmit)
@@ -787,7 +787,7 @@ func TestOnConnectionAttemptConnectionOwnership(t *testing.T) {
 		return &closeTrackingPacketConn{PacketConn: cb}, cb.RemoteAddr()
 	}
 
-	rejectionErr := errors.New("peer denied") //nolint:err113
+	rejectionErr := errors.New("peer denied")
 	for name, rejection := range map[string]error{
 		"plain":   rejectionErr,
 		"wrapped": fmt.Errorf("connection rejected: %w", rejectionErr),
@@ -863,14 +863,14 @@ func TestFragmentBuffer_Retransmission(t *testing.T) {
 	frag := []byte{0x16, 0xfe, 0xfd, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x30, 0x03, 0x00, 0x00, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04, 0xfe, 0xff, 0x01, 0x01}
 
 	result, err := fragmentBuffer.Push(0, frag[recordlayer.FixedHeaderSize:])
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.False(t, result.IsRetransmit)
 
 	v, _ := fragmentBuffer.Pop()
 	assert.NotNil(t, v)
 
 	result, err = fragmentBuffer.Push(0, frag[recordlayer.FixedHeaderSize:])
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.True(t, result.IsRetransmit)
 }
 
@@ -985,7 +985,7 @@ func TestHandshakeCancellationWhilePostSetupBlocks(t *testing.T) {
 
 	select {
 	case err = <-result:
-		assert.ErrorIs(t, err, context.Canceled)
+		require.ErrorIs(t, err, context.Canceled)
 	case <-time.After(time.Second):
 		require.FailNow(t, "handshake did not observe context cancellation")
 	}
@@ -997,10 +997,10 @@ func TestProcessProtectedPacketWritesDTLS13HandshakeRecord(t *testing.T) {
 		Message: &handshake.MessageEncryptedExtensions{},
 	}
 	expectedPlaintext, err := dtlsHandshake.Marshal()
-	assert.NoError(t, err)
+	require.NoError(t, err)
 
 	rawPacket, err := conn.prepareRecord(&dtlsflight.Outbound{Epoch: dtlsflight13.EpochHandshake, Content: dtlsHandshake, Protection: dtlsflight.ProtectionCiphertext})
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.NotEmpty(t, rawPacket)
 	assert.True(t, protocol.IsDTLS13Ciphertext(protocol.ContentType(rawPacket[0])))
 
@@ -1078,10 +1078,10 @@ func TestProcessProtectedHandshakePacketWritesDTLS13Fragments(t *testing.T) {
 		Message: &handshake.MessageEncryptedExtensions{},
 	}
 	expectedPlaintext, err := dtlsHandshake.Marshal()
-	assert.NoError(t, err)
+	require.NoError(t, err)
 
 	prepared, err := conn.prepareHandshakeRecords(&dtlsflight.Outbound{Epoch: dtlsflight13.EpochHandshake, Content: dtlsHandshake, Protection: dtlsflight.ProtectionCiphertext}, dtlsHandshake)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	require.Len(t, prepared, 1)
 	assert.True(t, protocol.IsDTLS13Ciphertext(protocol.ContentType(prepared[0].raw[0])))
 
@@ -1255,7 +1255,7 @@ func TestOpenCiphertextRecordHandshake(t *testing.T) {
 	record := sealTestProtectedHandshakeRecord(t, peerCipherSuite, expectedPlaintext)
 
 	innerPlaintext, sequenceNumber, epoch, err := conn.openCiphertextRecord(record.parsed(t))
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.Equal(t, uint64(0), sequenceNumber)
 	assert.Equal(t, dtlsflight13.EpochHandshake, epoch)
 	assert.Equal(t, protocol.ContentTypeHandshake, innerPlaintext.RealType)
@@ -1286,7 +1286,7 @@ func TestOpenCiphertextRecordRejectsInvalidRecords(t *testing.T) {
 			test.mutate(conn, &record)
 
 			innerPlaintext, sequenceNumber, epoch, err := conn.openCiphertextRecord(record.parsed(t))
-			assert.ErrorIs(t, err, test.wantErr)
+			require.ErrorIs(t, err, test.wantErr)
 			assert.Zero(t, innerPlaintext)
 			assert.Zero(t, sequenceNumber)
 			assert.Zero(t, epoch)
@@ -1302,13 +1302,13 @@ func TestDTLS13DecryptedEncryptedExtensionsIsCached(t *testing.T) {
 	expectedPlaintext := encryptedExtensionsHandshakeWithSequence(t, 1)
 	record := sealTestProtectedHandshakeRecord(t, peerCipherSuite, expectedPlaintext)
 	rawPacket, err := record.Marshal()
-	assert.NoError(t, err)
+	require.NoError(t, err)
 
 	bufferLease := &readBufferLease{conn: conn}
 	outcome, err := conn.handleIncomingPacket(
 		context.Background(), rawPacket, nil, bufferLease, false,
 	)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.Nil(t, outcome.responseAlert)
 	assert.True(t, outcome.containsHandshake)
 	assert.False(t, outcome.retransmit)
@@ -1328,7 +1328,7 @@ func TestDTLS13ProtectedHandshakeRecordKeepsEpochAndSequence(t *testing.T) {
 	expectedPlaintext := encryptedExtensionsHandshakeWithSequence(t, 0)
 	record := sealTestProtectedHandshakeRecordWithSequence(t, peerCipherSuite, expectedPlaintext, sequenceNumber)
 	rawPacket, err := record.Marshal()
-	assert.NoError(t, err)
+	require.NoError(t, err)
 
 	prepared, ok, err := conn.prepareIncomingPacket(rawPacket, nil, &readBufferLease{conn: conn}, false)
 	require.NoError(t, err)
@@ -1424,7 +1424,7 @@ func (p *testRecordProtection13) OpenRecord(header recordlayer.CiphertextConfig,
 }
 
 func newTestRecord13(header recordlayer.CiphertextConfig, sequenceNumber uint64, protectedLen int) (recordlayer.CiphertextConfig, cryptosuite.Record, error) {
-	header.SequenceNumber = uint16(sequenceNumber) //nolint:gosec
+	header.SequenceNumber = uint16(sequenceNumber) //nolint:gosec // Test helper constructs 16-bit DTLS 1.3 sequence numbers.
 	header.TwoByteSequence = true
 	header.LengthPresent = true
 	clearHeader, err := recordwire.AppendUnifiedHeader(nil, header.EpochLow, header.SequenceNumber, header.TwoByteSequence, header.ConnectionID, header.LengthPresent, protectedLen)
@@ -1452,13 +1452,13 @@ func newTestConnWithWriteProtection(t *testing.T) (*Conn, *testRecordProtection1
 	clientSecret := bytes.Repeat([]byte{0x11}, localCipherSuite.HashFunc()().Size())
 	serverSecret := bytes.Repeat([]byte{0x22}, localCipherSuite.HashFunc()().Size())
 	localWriteProtection, err := newTestRecordProtection13(localCipherSuite, clientSecret)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	localReadProtection, err := newTestRecordProtection13(localCipherSuite, serverSecret)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 
 	peerCipherSuite := trafficSuiteForTest(t)
 	peerReadProtection, err := newTestRecordProtection13(peerCipherSuite, clientSecret)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 
 	commonState := &dtlsstate.Common{
 		IsClient:     true,
@@ -1479,13 +1479,13 @@ func newTestConnWithReadProtection(t *testing.T) (*Conn, *testRecordProtection13
 	clientSecret := bytes.Repeat([]byte{0x11}, localCipherSuite.HashFunc()().Size())
 	serverSecret := bytes.Repeat([]byte{0x22}, localCipherSuite.HashFunc()().Size())
 	localWriteProtection, err := newTestRecordProtection13(localCipherSuite, clientSecret)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	localReadProtection, err := newTestRecordProtection13(localCipherSuite, serverSecret)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 
 	peerCipherSuite := trafficSuiteForTest(t)
 	peerWriteProtection, err := newTestRecordProtection13(peerCipherSuite, serverSecret)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 
 	commonState := &dtlsstate.Common{
 		IsClient:     true,
@@ -1801,7 +1801,7 @@ func TestRRCRequiresProtectionPolicyAndNegotiation(t *testing.T) {
 				nil,
 			)
 
-			assert.ErrorIs(t, err, dtlserrors.ErrUnexpectedPostHandshakeMessage)
+			require.ErrorIs(t, err, dtlserrors.ErrUnexpectedPostHandshakeMessage)
 			assert.Equal(t, &alert.Alert{Level: alert.Fatal, Description: alert.UnexpectedMessage}, outcome.responseAlert)
 			assert.False(t, marked)
 		})
@@ -1890,7 +1890,7 @@ func TestOpenCiphertextRecordUsesReadTrafficGeneration(t *testing.T) {
 	wrongDirection := trafficKeyTestProtection(t, suite, trafficKeyTestSecret(suite, 0x33))
 	state.TrafficKeys.Install(nil, &dtlsstate.TrafficGeneration{Epoch: dtlsflight13.EpochApplication, Secret: trafficKeyTestSecret(suite, 0x33), Protection: wrongDirection})
 	innerPlaintext, sequenceNumber, epoch, err = conn.openCiphertextRecord(applicationRecord.parsed(t))
-	assert.ErrorIs(t, err, errRecordAuthentication)
+	require.ErrorIs(t, err, errRecordAuthentication)
 	assert.Zero(t, innerPlaintext)
 	assert.Zero(t, sequenceNumber)
 	assert.Zero(t, epoch)
@@ -1898,7 +1898,7 @@ func TestOpenCiphertextRecordUsesReadTrafficGeneration(t *testing.T) {
 	state.SetRemoteEpoch(4)
 	applicationRecord.Header.EpochLow = 0
 	innerPlaintext, sequenceNumber, epoch, err = conn.openCiphertextRecord(applicationRecord.parsed(t))
-	assert.ErrorIs(t, err, dtlserrors.ErrInvalidEpoch)
+	require.ErrorIs(t, err, dtlserrors.ErrInvalidEpoch)
 	assert.Zero(t, innerPlaintext)
 	assert.Zero(t, sequenceNumber)
 	assert.Zero(t, epoch)
@@ -2079,7 +2079,7 @@ func TestDetachedConnEventReadyCoalesces(t *testing.T) {
 	requireDetachedEventReady(t, conn)
 }
 
-func TestDetachedConnValidInputCancelsPendingRetransmit(t *testing.T) { //nolint:cyclop
+func TestDetachedConnValidInputCancelsPendingRetransmit(t *testing.T) {
 	certificate, err := selfsign.GenerateSelfSigned()
 	require.NoError(t, err)
 	clientAddr := &net.UDPAddr{IP: net.IPv4(192, 0, 2, 1), Port: 4444}
@@ -2108,7 +2108,7 @@ func TestDetachedConnValidInputCancelsPendingRetransmit(t *testing.T) { //nolint
 
 			timers := make(chan *detachedTimer, 8)
 			client.conn.handshakeConfig.TimerFactory = func(d time.Duration) dtlsconfig.Timer {
-				timer := client.newTimer(d).(*detachedTimer) //nolint:forcetypeassert // test factory always returns this type
+				timer := client.newTimer(d).(*detachedTimer)
 				timers <- timer
 
 				return timer
@@ -2223,8 +2223,8 @@ func TestConnectionStateDuringHandshake(t *testing.T) {
 	for _, version := range []protocol.Version{protocol.Version1_2, protocol.Version1_3} {
 		t.Run(fmt.Sprint(version), func(t *testing.T) {
 			ca, cb := packetPipe()
-			defer ca.Close() //nolint:errcheck
-			defer cb.Close() //nolint:errcheck
+			defer ca.Close()
+			defer cb.Close()
 			var client *Conn
 			client, err = Client(ca, ca.RemoteAddr(), WithInsecureSkipVerify(true), WithMaxVersion(protocol.Version1_3), WithVerifyConnection(func(*State) error {
 				snapshot, ok := client.ConnectionState()
@@ -2236,8 +2236,8 @@ func TestConnectionStateDuringHandshake(t *testing.T) {
 			require.NoError(t, err)
 			server, err := Server(cb, cb.RemoteAddr(), WithCertificates(certificate), WithMaxVersion(version))
 			require.NoError(t, err)
-			defer client.Close() //nolint:errcheck
-			defer server.Close() //nolint:errcheck
+			defer client.Close()
+			defer server.Close()
 			ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 			defer cancel()
 			done := make(chan error, 2)
@@ -3163,7 +3163,7 @@ func TestReadReturnsDataReceivedBeforeCloseNotify(t *testing.T) {
 	// once both were ready, so repeat to make a regression fail reliably.
 	for range 16 {
 		client, server, err := pipeMemory()
-		assert.NoError(t, err)
+		require.NoError(t, err)
 
 		_, err = client.Write([]byte("last"))
 		assert.NoError(t, err)
@@ -3175,11 +3175,11 @@ func TestReadReturnsDataReceivedBeforeCloseNotify(t *testing.T) {
 
 		buf := make([]byte, 16)
 		n, err := server.Read(buf)
-		assert.NoError(t, err)
+		require.NoError(t, err)
 		assert.Equal(t, "last", string(buf[:n]))
 
 		_, err = server.Read(buf)
-		assert.ErrorIs(t, err, io.EOF)
+		require.ErrorIs(t, err, io.EOF)
 		assert.NoError(t, server.Close())
 	}
 }
@@ -3187,15 +3187,15 @@ func TestReadReturnsDataReceivedBeforeCloseNotify(t *testing.T) {
 func TestReadDropsQueuedDataAfterLocalClose(t *testing.T) {
 	for range 16 {
 		client, server, err := pipeMemory()
-		assert.NoError(t, err)
+		require.NoError(t, err)
 
 		_, err = client.Write([]byte("last"))
-		assert.NoError(t, err)
+		require.NoError(t, err)
 		assert.Eventually(t, func() bool { return len(server.decrypted) == 1 }, 5*time.Second, time.Millisecond)
 
-		assert.NoError(t, server.Close())
+		require.NoError(t, server.Close())
 		_, err = server.Read(make([]byte, 16))
-		assert.ErrorIs(t, err, io.EOF)
+		require.ErrorIs(t, err, io.EOF)
 		assert.NoError(t, client.Close())
 	}
 }
@@ -3205,7 +3205,7 @@ func TestReadDropsQueuedDataAfterFatalAlert(t *testing.T) {
 	// so repeat to make a regression fail reliably.
 	for range 16 {
 		client, server, err := pipeMemory()
-		assert.NoError(t, err)
+		require.NoError(t, err)
 
 		_, err = client.Write([]byte("last"))
 		assert.NoError(t, err)
@@ -3213,15 +3213,15 @@ func TestReadDropsQueuedDataAfterFatalAlert(t *testing.T) {
 		assert.Eventually(t, server.isConnectionClosed, 5*time.Second, time.Millisecond)
 
 		_, err = server.Read(make([]byte, 16))
-		assert.ErrorIs(t, err, io.EOF)
-		assert.NoError(t, server.Close())
+		require.ErrorIs(t, err, io.EOF)
+		require.NoError(t, server.Close())
 		_ = client.Close()
 	}
 }
 
 func TestReadAfterCloseNotifyWithNothingQueued(t *testing.T) {
 	client, server, err := pipeMemory()
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	defer func() {
 		assert.NoError(t, client.Close())
 		assert.NoError(t, server.Close())

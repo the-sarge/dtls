@@ -104,10 +104,10 @@ func newFSM13WithEstablishment(state *dtlsstate.State13, cache *dtlsflight.Cache
 	}
 
 	fsm := &fsm13{
-		currentFlight:      initialFlight,
-		flights:            initialFlights,
-		retransmit:         initialFlights != nil,
-		handshakeContext:   handshakeContext{state: state, cache: cache, cfg: cfg, transcript: initialTranscript},
+		currentFlight: initialFlight,
+		flights:       initialFlights,
+		retransmit:    initialFlights != nil,
+		state:         state, cache: cache, cfg: cfg, transcript: initialTranscript,
 		retransmitInterval: cfg.InitialRetransmitInterval,
 		closed:             make(chan struct{}),
 		establishment:      establishment,

@@ -475,7 +475,7 @@ func (s *fsm13) acceptEarlyData() error {
 	}
 	fresh, err := s.cfg.ClaimEarlyData(bytes.Clone(psk.Identity), ticket.CreatedAt.Add(time.Duration(ticket.Lifetime)*time.Second))
 	if err != nil || !fresh {
-		return nil //nolint:nilerr // failures means early data is rejected, resumption is continued
+		return nil
 	}
 	if err := InitEarlyRecordProtection(state, suite, psk.Secret, state.EarlyClientHello, s.cfg); err != nil {
 		return err
