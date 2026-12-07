@@ -7,8 +7,10 @@ import (
 	"crypto"
 	"testing"
 
-	dtlserrors "github.com/pion/dtls/v4/internal/errors"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	dtlserrors "github.com/pion/dtls/v4/internal/errors"
 )
 
 func TestHashFromString(t *testing.T) {
@@ -18,23 +20,23 @@ func TestHashFromString(t *testing.T) {
 	})
 	t.Run("ValidHashAlgorithm", func(t *testing.T) {
 		h, err := HashFromString("sha-512")
-		assert.NoError(t, err)
-		assert.Equal(t, h, crypto.SHA512)
+		require.NoError(t, err)
+		assert.Equal(t, crypto.SHA512, h)
 	})
 	t.Run("ValidCaseInsensitiveHashAlgorithm", func(t *testing.T) {
 		h, err := HashFromString("SHA-512")
-		assert.NoError(t, err)
-		assert.Equal(t, h, crypto.SHA512)
+		require.NoError(t, err)
+		assert.Equal(t, crypto.SHA512, h)
 	})
 }
 
 func TestStringFromHash_Roundtrip(t *testing.T) {
 	for _, h := range nameToHash() {
 		s, err := StringFromHash(h)
-		assert.NoError(t, err)
+		require.NoError(t, err)
 
 		h2, err := HashFromString(s)
-		assert.NoError(t, err)
+		require.NoError(t, err)
 		assert.Equal(t, h, h2)
 	}
 }

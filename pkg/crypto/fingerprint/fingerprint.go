@@ -39,7 +39,7 @@ func Fingerprint(cert *x509.Certificate, algo crypto.Hash) (string, error) {
 	for i, c := range digest {
 		res[pos] = c
 		pos++
-		if (i)%2 != 0 && i < digestlen-1 {
+		if i%2 != 0 && i < digestlen-1 {
 			res[pos] = byte(':')
 			pos++
 		}

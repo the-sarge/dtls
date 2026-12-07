@@ -172,7 +172,7 @@ func (c *DetachedConn) Start(ctx context.Context) error {
 
 	go func() {
 		if err := c.conn.HandshakeContext(ctx); err != nil {
-			c.terminate(err, true) //nolint:contextcheck
+			c.terminate(err, true)
 		}
 	}()
 
@@ -392,7 +392,7 @@ func (c *DetachedConn) terminate(err error, closeConn bool) {
 	c.terminalOnce.Do(func() {
 		c.terminalErr = err
 		if closeConn {
-			_ = c.conn.close(false) //nolint:contextcheck
+			_ = c.conn.close(false)
 		}
 		c.eventMu.Lock()
 		c.pendingApplicationData = nil

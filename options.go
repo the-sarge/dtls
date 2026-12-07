@@ -20,6 +20,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/pion/logging"
+
 	"github.com/pion/dtls/v4/internal/ciphersuite"
 	dtlsconfig "github.com/pion/dtls/v4/internal/config"
 	"github.com/pion/dtls/v4/internal/ech"
@@ -32,7 +34,6 @@ import (
 	"github.com/pion/dtls/v4/pkg/crypto/signaturehash"
 	"github.com/pion/dtls/v4/pkg/protocol"
 	"github.com/pion/dtls/v4/pkg/protocol/handshake"
-	"github.com/pion/logging"
 )
 
 // ServerOption configures a DTLS server.
@@ -664,13 +665,13 @@ const (
 )
 
 var (
-	defaultCurves = []elliptic.Curve{ //nolint:gochecknoglobals
+	defaultCurves = []elliptic.Curve{
 		elliptic.X25519MLKEM768,
 		elliptic.X25519,
 		elliptic.P256,
 		elliptic.P384,
 	}
-	defaultClientCurves = []elliptic.Curve{ //nolint:gochecknoglobals
+	defaultClientCurves = []elliptic.Curve{
 		elliptic.X25519,
 		elliptic.X25519MLKEM768,
 		elliptic.P256,

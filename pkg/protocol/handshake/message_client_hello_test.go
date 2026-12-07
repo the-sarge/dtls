@@ -7,11 +7,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	dtlserrors "github.com/pion/dtls/v4/internal/errors"
 	"github.com/pion/dtls/v4/pkg/crypto/elliptic"
 	"github.com/pion/dtls/v4/pkg/protocol"
 	"github.com/pion/dtls/v4/pkg/protocol/extension"
-	"github.com/stretchr/testify/assert"
 )
 
 func TestHandshakeMessageClientHello(t *testing.T) {
@@ -40,11 +42,11 @@ func TestHandshakeMessageClientHello(t *testing.T) {
 	}
 
 	c := &MessageClientHello{}
-	assert.NoError(t, c.Unmarshal(rawClientHello))
+	require.NoError(t, c.Unmarshal(rawClientHello))
 	assert.Equal(t, parsedClientHello, c)
 
 	raw, err := c.Marshal()
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.Equal(t, rawClientHello, raw)
 }
 
@@ -63,11 +65,11 @@ func TestHandshakeMessageClientHelloSessionID(t *testing.T) {
 	sessionID := []byte{0xe0, 0xe1, 0xe2, 0xe3, 0xe4, 0xe5, 0xe6, 0xe7, 0xe8, 0xe9, 0xea, 0xeb, 0xec, 0xed, 0xee, 0xef, 0xf0, 0xf1, 0xf2, 0xf3, 0xf4, 0xf5, 0xf6, 0xf7, 0xf8, 0xf9, 0xfa, 0xfb, 0xfc, 0xfd, 0xfe, 0xff}
 
 	c := &MessageClientHello{}
-	assert.NoError(t, c.Unmarshal(rawClientHello))
+	require.NoError(t, c.Unmarshal(rawClientHello))
 	assert.Equal(t, sessionID, c.SessionID)
 
 	raw, err := c.Marshal()
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.Equal(t, rawClientHello, raw)
 }
 

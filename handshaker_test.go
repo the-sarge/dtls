@@ -16,6 +16,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/pion/logging"
+	"github.com/pion/transport/v5/test"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	dtlsconfig "github.com/pion/dtls/v4/internal/config"
 	dtlsflight "github.com/pion/dtls/v4/internal/flight"
 	dtlsflight12 "github.com/pion/dtls/v4/internal/flight/flight12"
@@ -27,10 +32,6 @@ import (
 	"github.com/pion/dtls/v4/pkg/protocol"
 	"github.com/pion/dtls/v4/pkg/protocol/alert"
 	"github.com/pion/dtls/v4/pkg/protocol/handshake"
-	"github.com/pion/logging"
-	"github.com/pion/transport/v5/test"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 const nonZeroRetransmitInterval = 100 * time.Millisecond
@@ -54,7 +55,7 @@ func TestWriteKeyLog(t *testing.T) {
 	cfg.WriteKeyLog("LABEL", []byte{0xAA, 0xBB, 0xCC}, []byte{0xDD, 0xEE, 0xFF})
 }
 
-func TestHandshaker(t *testing.T) { //nolint:cyclop
+func TestHandshaker(t *testing.T) {
 	// Check for leaking routines
 	report := test.CheckRoutines(t)
 	defer report()
@@ -65,9 +66,9 @@ func TestHandshaker(t *testing.T) { //nolint:cyclop
 	cipherSuites, err := selectCipherSuites(
 		nil, nil, true, false, protocol.Version1_2, protocol.Version1_2,
 	)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	clientCert, err := selfsign.GenerateSelfSigned()
-	assert.NoError(t, err)
+	require.NoError(t, err)
 
 	genFilters := map[string]func() (TestEndpoint, TestEndpoint, func(t *testing.T)){
 		"PassThrough": func() (TestEndpoint, TestEndpoint, func(t *testing.T)) {
@@ -108,7 +109,7 @@ func TestHandshaker(t *testing.T) { //nolint:cyclop
 			report := func(t *testing.T) {
 				t.Helper()
 
-				assert.Equal(t, cntHelloVerifyRequest, helloVerifyDrop+1, "Number of HelloVerifyRequest retransmit is wrong")
+				assert.Equal(t, helloVerifyDrop+1, cntHelloVerifyRequest, "Number of HelloVerifyRequest retransmit is wrong")
 				assert.Equal(t, cntHelloVerifyRequest, cntClientHelloNoCookie, "Number of ClientHello without cookie should match the number of HelloVerifyRequest sent.")
 			}
 
@@ -220,7 +221,7 @@ func TestHandshaker(t *testing.T) { //nolint:cyclop
 			return clientEndpoint, serverEndpoint, report
 		},
 
-		"RetransmitFinishedMessageLost": func() (TestEndpoint, TestEndpoint, func(t *testing.T)) { //nolint:unparam
+		"RetransmitFinishedMessageLost": func() (TestEndpoint, TestEndpoint, func(t *testing.T)) {
 			serverEndpoint := TestEndpoint{
 				Retransmit: func(p *dtlsflight.Outbound) bool {
 					h, ok := p.Content.(*handshake.Handshake)
@@ -376,7 +377,7 @@ func (c *flightTestConn) Notify(context.Context, alert.Level, alert.Description)
 	return nil
 }
 
-func (c *flightTestConn) WritePackets( //nolint:cyclop
+func (c *flightTestConn) WritePackets(
 	_ context.Context,
 	pkts []*dtlsflight.Outbound,
 ) (*dtlshandshake.WriteResult, error) {

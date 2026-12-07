@@ -23,7 +23,7 @@ type TrafficGeneration struct {
 	CipherSuite cryptosuite.Suite // Optional override for early data before cipher negotiation.
 	Epoch       uint64
 	Generation  uint64
-	Secret      []byte // nolint:gosec
+	Secret      []byte
 	Protection  cryptosuite.TrafficProtection
 	usage       atomic.Pointer[trafficUsage]
 }

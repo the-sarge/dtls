@@ -6,7 +6,7 @@ package handshake
 // MessageServerHelloDone is final non-encrypted message from server
 // this communicates server has sent all its handshake messages and next
 // should be MessageFinished.
-type MessageServerHelloDone struct{}
+type MessageServerHelloDone struct{} //nolint:recvcheck // Value receivers preserve exported interface satisfaction alongside pointer Unmarshal.
 
 // Type returns the Handshake Type.
 func (m MessageServerHelloDone) Type() Type {

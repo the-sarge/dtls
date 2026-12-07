@@ -5,6 +5,7 @@ package recordlayer
 
 import (
 	"math"
+	"slices"
 
 	dtlserrors "github.com/pion/dtls/v4/internal/errors"
 	"github.com/pion/dtls/v4/pkg/protocol"
@@ -27,9 +28,9 @@ func MarshalInnerPlaintext(content []byte, contentType protocol.ContentType, pad
 
 // ParseInnerPlaintext returns borrowed content.
 func ParseInnerPlaintext(raw []byte) (content []byte, contentType protocol.ContentType, padding int, err error) {
-	for i := len(raw) - 1; i >= 0; i-- {
-		if raw[i] != 0 {
-			return raw[:i], protocol.ContentType(raw[i]), len(raw) - i - 1, nil
+	for i, r := range slices.Backward(raw) {
+		if r != 0 {
+			return raw[:i], protocol.ContentType(r), len(raw) - i - 1, nil
 		}
 	}
 

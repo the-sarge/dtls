@@ -11,6 +11,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/pion/transport/v5/netctx"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	"github.com/pion/dtls/v4/internal/closer"
 	dtlserrors "github.com/pion/dtls/v4/internal/errors"
 	dtlsflight13 "github.com/pion/dtls/v4/internal/flight/flight13"
@@ -24,9 +28,6 @@ import (
 	extension13 "github.com/pion/dtls/v4/pkg/protocol/extension/dtls13"
 	"github.com/pion/dtls/v4/pkg/protocol/handshake"
 	"github.com/pion/dtls/v4/pkg/protocol/recordlayer"
-	"github.com/pion/transport/v5/netctx"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 func TestPathTransport(t *testing.T) {
@@ -75,7 +76,7 @@ func TestPathTransport(t *testing.T) {
 	require.NoError(t, transport.Close())
 	for _, socket := range []net.PacketConn{initial, candidate} {
 		_, _, err = socket.ReadFrom(buffer)
-		assert.ErrorIs(t, err, net.ErrClosed)
+		require.ErrorIs(t, err, net.ErrClosed)
 	}
 	assert.ErrorIs(t, context.Cause(path.lifetime), ErrConnClosed)
 }
@@ -110,7 +111,7 @@ func TestRandomConnectionIDGenerator(t *testing.T) {
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
-			assert.Equal(t, tc.size, len(RandomCIDGenerator(tc.size)()), "%s\nRandomCIDGenerator mismatch", tc.reason)
+			assert.Len(t, RandomCIDGenerator(tc.size)(), tc.size, "%s\nRandomCIDGenerator mismatch", tc.reason)
 		})
 	}
 }
@@ -125,7 +126,7 @@ func TestOnlySendCIDGenerator(t *testing.T) {
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
-			assert.Equalf(t, 0, len(OnlySendCIDGenerator()()), "%s\nOnlySendCIDGenerator mismatch", tc.reason)
+			assert.Emptyf(t, OnlySendCIDGenerator()(), "%s\nOnlySendCIDGenerator mismatch", tc.reason)
 		})
 	}
 }
@@ -134,23 +135,23 @@ func TestCIDDatagramRouter(t *testing.T) {
 	cid := []byte("abcd1234")
 	cidLen := 8
 	epochZeroRecord, err := marshalTestRecord(recordlayer.RecordConfig{Epoch: 0, Version: protocol.Version1_2}, &alert.Alert{Level: alert.Warning, Description: alert.CloseNotify})
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	protectedWithoutCIDRecord, err := marshalTestRecord(recordlayer.RecordConfig{Epoch: 1, Version: protocol.Version1_2}, &protocol.ApplicationData{Data: []byte("application data")})
-	assert.NoError(t, err)
+	require.NoError(t, err)
 
 	appData, err := (&protocol.ApplicationData{
 		Data: []byte("some data"),
 	}).Marshal()
-	assert.NoError(t, err)
+	require.NoError(t, err)
 
 	inner, err := recordlayer.MarshalInnerPlaintext(appData, protocol.ContentTypeApplicationData, 0)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 
 	cidRecord, err := recordlayer.MarshalRecord(recordlayer.RecordConfig{
 		ContentType: protocol.ContentTypeConnectionID, Version: protocol.Version1_2,
 		Epoch: 1, SequenceNumber: 1, ConnectionID: cid,
 	}, inner)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 
 	cases := map[string]struct {
 		reason   string
@@ -220,7 +221,7 @@ func TestCIDDatagramRouter(t *testing.T) {
 func TestCIDDatagramRouter13(t *testing.T) {
 	cid := []byte("abcd1234")
 	plaintextPrefix, err := marshalTestRecord(recordlayer.RecordConfig{Version: protocol.Version1_2}, &alert.Alert{Level: alert.Warning, Description: alert.CloseNotify})
-	assert.NoError(t, err)
+	require.NoError(t, err)
 
 	makeRecord := func(t *testing.T, connectionID []byte, sequenceNumber uint16) []byte {
 		t.Helper()
@@ -284,12 +285,12 @@ func TestConnectionIDPreflight(t *testing.T) {
 				t.Run(testCase.name, func(t *testing.T) {
 					records, unpackErr := conn.unpackDatagram(bytes.Join(testCase.records, nil))
 					if testCase.want == 0 {
-						assert.ErrorIs(t, unpackErr, dtlserrors.ErrInvalidCiphertextHeader)
+						require.ErrorIs(t, unpackErr, dtlserrors.ErrInvalidCiphertextHeader)
 						assert.Empty(t, records)
 
 						return
 					}
-					assert.NoError(t, unpackErr)
+					require.NoError(t, unpackErr)
 					assert.Equal(t, testCase.records[:testCase.want], records)
 				})
 			}
@@ -323,7 +324,7 @@ func marshalCIDPreflightRecord(t *testing.T, version protocol.Version, cid []byt
 func pendingCIDTestOffer(t *testing.T, conn *Conn) (*dtlsstate.State13, *dtlsstate.TrafficKeyState) {
 	t.Helper()
 	state, err := dtlsstate.As13(conn.state)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	trafficKeys := state.TrafficKeys
 	state.TrafficKeys = nil
 	state.SetRemoteEpoch(dtlsflight13.EpochInitial)
@@ -346,7 +347,7 @@ func pendingCIDTestOffer(t *testing.T, conn *Conn) (*dtlsstate.State13, *dtlssta
 func pendingCIDTestRecord(t *testing.T, peer *testRecordProtection13, cid []byte, sequence uint16) []byte {
 	t.Helper()
 	record, err := peer.SealRecord(recordlayer.CiphertextConfig{EpochLow: 2, ConnectionID: cid}, uint64(sequence), protocol.ContentTypeHandshake, encryptedExtensionsHandshakeWithSequence(t, sequence))
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	raw, err := record.Marshal()
 	assert.NoError(t, err)
 
@@ -383,7 +384,7 @@ func TestPendingCIDDatagramFinalDecision(t *testing.T) {
 				datagram := append(bytes.Clone(first), second...)
 				assert.False(t, conn.hasInboundRecordProtection())
 				summary, err := conn.processDatagram(t.Context(), datagram, nil, &readBufferLease{conn: conn})
-				assert.NoError(t, err)
+				require.NoError(t, err)
 				assert.False(t, summary.containsHandshake)
 				assert.Len(t, conn.encryptedPackets, 2)
 				for _, packet := range conn.encryptedPackets {
@@ -393,7 +394,7 @@ func TestPendingCIDDatagramFinalDecision(t *testing.T) {
 				clear(datagram)
 				assert.Equal(t, first, conn.encryptedPackets[0].data)
 				assert.Equal(t, second, conn.encryptedPackets[1].data)
-				assert.NoError(t, conn.handleQueuedPackets(t.Context()))
+				require.NoError(t, conn.handleQueuedPackets(t.Context()))
 				assert.Len(t, conn.encryptedPackets, 2)
 				_, opened := state.HighestRemoteSequenceNumber(dtlsflight13.EpochHandshake)
 				assert.False(t, opened)
@@ -407,7 +408,7 @@ func TestPendingCIDDatagramFinalDecision(t *testing.T) {
 				state.TrafficKeys = trafficKeys
 				state.SetRemoteEpoch(dtlsflight13.EpochHandshake)
 				assert.True(t, conn.hasInboundRecordProtection())
-				assert.NoError(t, conn.handleQueuedPackets(t.Context()))
+				require.NoError(t, conn.handleQueuedPackets(t.Context()))
 				assert.Empty(t, conn.encryptedPackets)
 				for sequence := range uint16(2) {
 					_, delivered := conn.handshakeCache.PullExact(sequence, false)
@@ -420,7 +421,7 @@ func TestPendingCIDDatagramFinalDecision(t *testing.T) {
 				}
 				assert.Len(t, conn.pendingACKs, wantRecords)
 				for sequence, ack := range conn.pendingACKs {
-					assert.EqualValues(t, dtlsflight13.EpochHandshake, ack.Epoch)
+					assert.Equal(t, dtlsflight13.EpochHandshake, ack.Epoch)
 					assert.EqualValues(t, sequence, ack.SequenceNumber)
 				}
 			})
@@ -434,49 +435,47 @@ func TestDynamicCIDAcceptance(t *testing.T) {
 	conn := &Conn{state: &state, closed: closer.NewCloser()}
 	alias := []byte("newalias")
 	added, err := conn.reserveLocalCIDs([][]byte{alias, alias, []byte("original")})
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.Len(t, added, 1)
 	alias[0] = 'X'
 	for _, cid := range []string{"original", "newalias"} {
 		raw := marshalCIDPreflightRecord(t, protocol.Version1_3, []byte(cid))
 		records, unpackErr := conn.unpackDatagram(raw)
-		assert.NoError(t, unpackErr)
+		require.NoError(t, unpackErr)
 		assert.Len(t, records, 1)
 		_, err = conn.unmarshalCiphertextRecord(raw, false)
-		assert.NoError(t, err)
+		require.NoError(t, err)
 	}
 	unknown := marshalCIDPreflightRecord(t, protocol.Version1_3, []byte("unknown!"))
 	_, err = conn.unpackDatagram(unknown)
-	assert.ErrorIs(t, err, dtlserrors.ErrInvalidCiphertextHeader)
+	require.ErrorIs(t, err, dtlserrors.ErrInvalidCiphertextHeader)
 	_, err = conn.unmarshalCiphertextRecord(unknown, false)
-	assert.ErrorIs(t, err, dtlserrors.ErrInvalidCiphertextHeader)
+	require.ErrorIs(t, err, dtlserrors.ErrInvalidCiphertextHeader)
 	prefix := marshalCIDPreflightRecord(t, protocol.Version1_3, nil)
 	aliasRecord := marshalCIDPreflightRecord(t, protocol.Version1_3, added[0])
 	records, err := conn.unpackDatagram(bytes.Join([][]byte{prefix, aliasRecord}, nil))
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.Len(t, records, 2)
 	_, err = conn.unmarshalCiphertextRecord(prefix, true)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 
 	_, err = conn.reserveLocalCIDs([][]byte{[]byte("rollback"), []byte("short")})
-	assert.ErrorIs(t, err, dtlserrors.ErrInvalidConnectionIDLength)
+	require.ErrorIs(t, err, dtlserrors.ErrInvalidConnectionIDLength)
 	assert.False(t, conn.acceptsInboundCID([]byte("rollback")))
 	conn.removeLocalCIDs(added)
 	assert.False(t, conn.acceptsInboundCID([]byte("newalias")))
 	assert.True(t, conn.acceptsInboundCID([]byte("original")))
 
 	var wg sync.WaitGroup
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
+	wg.Go(func() {
 		for range 100 {
 			_, _ = conn.unpackDatagram(aliasRecord)
 			_, _ = conn.unmarshalCiphertextRecord(aliasRecord, false)
 		}
-	}()
+	})
 	for range 100 {
 		added, err = conn.reserveLocalCIDs([][]byte{[]byte("newalias")})
-		assert.NoError(t, err)
+		require.NoError(t, err)
 		conn.removeLocalCIDs(added)
 	}
 	wg.Wait()
@@ -503,7 +502,7 @@ func TestPeerConnectionIDSelection(t *testing.T) {
 	assert.Equal(t, [][]byte{[]byte("a-longer-peer-id")}, state.CID.Send.Spares)
 	for i := range dtlsstate.MaxConnectionIDs + 5 {
 		require.NoError(t, adapter.CommitPeerConnectionIDs(&handshake.MessageNewConnectionID{
-			Usage: handshake.ConnectionIDSpare, CIDs: [][]byte{{byte(i)}}, //nolint:gosec
+			Usage: handshake.ConnectionIDSpare, CIDs: [][]byte{{byte(i)}},
 		}))
 	}
 	assert.Len(t, state.CID.Send.Spares, dtlsstate.MaxConnectionIDs)

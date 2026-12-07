@@ -6,9 +6,10 @@ package handshake
 import (
 	"testing"
 
-	dtlserrors "github.com/pion/dtls/v4/internal/errors"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	dtlserrors "github.com/pion/dtls/v4/internal/errors"
 )
 
 func TestMessageNewConnectionID(t *testing.T) {
@@ -52,7 +53,7 @@ func TestMessageNewConnectionIDMarshalErrors(t *testing.T) {
 	for name, message := range tests {
 		t.Run(name, func(t *testing.T) {
 			raw, err := message.Marshal()
-			assert.Error(t, err)
+			require.Error(t, err)
 			assert.Nil(t, raw)
 		})
 	}
@@ -68,7 +69,7 @@ func TestMessageNewConnectionIDUnmarshalErrors(t *testing.T) {
 				Usage: ConnectionIDSpare,
 			}
 			err := message.Unmarshal(raw)
-			assert.Error(t, err)
+			require.Error(t, err)
 			assert.Equal(t, [][]byte{{0xff}}, message.CIDs)
 			assert.Equal(t, ConnectionIDSpare, message.Usage)
 		})

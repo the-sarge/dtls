@@ -6,8 +6,10 @@ package protocol
 import (
 	"testing"
 
-	dtlserrors "github.com/pion/dtls/v4/internal/errors"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	dtlserrors "github.com/pion/dtls/v4/internal/errors"
 )
 
 func TestACK(t *testing.T) {
@@ -18,7 +20,7 @@ func TestACK(t *testing.T) {
 	}
 
 	raw, err := ack.Marshal()
-	assert.NoError(t, err)
+	require.NoError(t, err)
 
 	expect := []byte{
 		0x00, 0x10, // record list length (1 record × 16 bytes)
@@ -28,7 +30,7 @@ func TestACK(t *testing.T) {
 	assert.Equal(t, expect, raw)
 
 	newACK := ACK{}
-	assert.NoError(t, newACK.Unmarshal(expect))
+	require.NoError(t, newACK.Unmarshal(expect))
 	assert.Len(t, newACK.Records, 1)
 	assert.Equal(t, uint64(1), newACK.Records[0].Epoch)
 	assert.Equal(t, uint64(42), newACK.Records[0].SequenceNumber)
@@ -38,7 +40,7 @@ func TestACK_MultipleRecords(t *testing.T) {
 	ack := ACK{Records: []RecordNumber{{Epoch: 1, SequenceNumber: 1}, {Epoch: 1, SequenceNumber: 2}, {Epoch: 2, SequenceNumber: 0}}}
 
 	raw, err := ack.Marshal()
-	assert.NoError(t, err)
+	require.NoError(t, err)
 
 	expect := []byte{
 		0x00, 0x30, // record list length (3 × 16 bytes)
@@ -52,7 +54,7 @@ func TestACK_MultipleRecords(t *testing.T) {
 	assert.Equal(t, expect, raw)
 
 	newACK := ACK{}
-	assert.NoError(t, newACK.Unmarshal(expect))
+	require.NoError(t, newACK.Unmarshal(expect))
 	assert.Len(t, newACK.Records, 3)
 	assert.Equal(t, uint64(1), newACK.Records[0].Epoch)
 	assert.Equal(t, uint64(1), newACK.Records[0].SequenceNumber)
@@ -66,7 +68,7 @@ func TestACK_EmptyRecords(t *testing.T) {
 	ack := ACK{Records: []RecordNumber{}}
 
 	raw, err := ack.Marshal()
-	assert.NoError(t, err)
+	require.NoError(t, err)
 
 	expect := []byte{
 		0x00, 0x00, // record list length (empty)
@@ -74,7 +76,7 @@ func TestACK_EmptyRecords(t *testing.T) {
 	assert.Equal(t, expect, raw)
 
 	newACK := ACK{}
-	assert.NoError(t, newACK.Unmarshal(expect))
+	require.NoError(t, newACK.Unmarshal(expect))
 	assert.Empty(t, newACK.Records)
 }
 
@@ -112,7 +114,7 @@ func TestACK_Unmarshal(t *testing.T) {
 				return
 			}
 
-			assert.NoError(t, err)
+			require.NoError(t, err)
 			assert.Empty(t, newACK.Records)
 		})
 	}
@@ -121,9 +123,9 @@ func TestACK_Unmarshal(t *testing.T) {
 		ack := ACK{Records: make([]RecordNumber, 4095)}
 
 		raw, err := ack.Marshal()
-		assert.NoError(t, err)
+		require.NoError(t, err)
 		assert.Len(t, raw, 2+4095*16)
-		assert.Equal(t, ack.MarshalSize(), len(raw))
+		assert.Len(t, raw, ack.MarshalSize())
 		assert.Equal(t, []byte{0xff, 0xf0}, raw[:2])
 	})
 
@@ -131,7 +133,7 @@ func TestACK_Unmarshal(t *testing.T) {
 		ack := ACK{Records: make([]RecordNumber, 4096)}
 
 		raw, err := ack.Marshal()
-		assert.ErrorIs(t, err, dtlserrors.ErrInvalidACK)
+		require.ErrorIs(t, err, dtlserrors.ErrInvalidACK)
 		assert.Nil(t, raw)
 
 		_, err = ack.MarshalTo(make([]byte, ack.MarshalSize()))

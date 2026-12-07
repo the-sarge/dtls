@@ -7,9 +7,10 @@ import (
 	"bytes"
 	"encoding/binary"
 
+	"golang.org/x/crypto/cryptobyte"
+
 	dtlserrors "github.com/pion/dtls/v4/internal/errors"
 	"github.com/pion/dtls/v4/pkg/protocol/extension"
-	"golang.org/x/crypto/cryptobyte"
 )
 
 const minPSKBinderSize = 32
@@ -24,7 +25,7 @@ type PSKIdentity struct {
 type PSKBinder []byte
 
 // OfferedPSKs is the ClientHello pre_shared_key payload.
-type OfferedPSKs struct {
+type OfferedPSKs struct { //nolint:recvcheck // Value receivers preserve exported interface satisfaction alongside pointer Unmarshal.
 	Identities []PSKIdentity
 	Binders    []PSKBinder
 }
@@ -143,7 +144,7 @@ func unmarshalPSKBinders(input cryptobyte.String) ([]PSKBinder, error) {
 }
 
 // SelectedPSK is the ServerHello pre_shared_key payload.
-type SelectedPSK struct {
+type SelectedPSK struct { //nolint:recvcheck // Value receivers preserve exported interface satisfaction alongside pointer Unmarshal.
 	Identity uint16
 }
 

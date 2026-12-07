@@ -11,6 +11,9 @@ import (
 	"crypto/sha512"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	"github.com/pion/dtls/v4/internal/ciphersuite"
 	dtlserrors "github.com/pion/dtls/v4/internal/errors"
 	dtlsflight "github.com/pion/dtls/v4/internal/flight"
@@ -29,8 +32,6 @@ import (
 	extension13 "github.com/pion/dtls/v4/pkg/protocol/extension/dtls13"
 	"github.com/pion/dtls/v4/pkg/protocol/handshake"
 	"github.com/pion/dtls/v4/pkg/protocol/recordlayer"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 func TestCanonicalHandshake13(t *testing.T) {
@@ -40,7 +41,7 @@ func TestCanonicalHandshake13(t *testing.T) {
 	raw := makeRawHandshake13(t, handshake.Header{Type: handshake.TypeClientHello, Length: bodyLen, MessageSequence: 7, FragmentLength: bodyLen}, body)
 
 	canonical, err := canonicalHandshake(raw)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.Equal(t, []byte{
 		byte(handshake.TypeClientHello), 0x00, 0x00, 0x03,
 		0xaa, 0xbb, 0xcc,
@@ -79,14 +80,14 @@ func TestHandshakeTranscript13DeferredHashSelection(t *testing.T) {
 	expectedClientHello := append([]byte(nil), clientHello...)
 
 	transcript := NewTranscript()
-	assert.NoError(t, transcript.appendCanonical(transcriptMessageID{sender: transcriptSenderClient}, clientHello))
+	require.NoError(t, transcript.appendCanonical(transcriptMessageID{sender: transcriptSenderClient}, clientHello))
 	clientHello[len(clientHello)-1] = 0xff
 	assert.NoError(t, transcript.appendCanonical(transcriptMessageID{sender: transcriptSenderServer}, serverHello))
 
 	assert.NoError(t, transcript.selectHash(sha256.New))
 
 	sum, err := transcript.SnapshotHash()
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.Equal(t, hashTranscript13(expectedClientHello, serverHello), sum)
 }
 
@@ -99,7 +100,7 @@ func TestHandshakeTranscript13RejectsSumBeforeHashSelection(t *testing.T) {
 
 func TestHandshakeTranscript13RejectsHashReselection(t *testing.T) {
 	transcript := NewTranscript()
-	assert.NoError(t, transcript.selectHash(sha256.New))
+	require.NoError(t, transcript.selectHash(sha256.New))
 
 	err := transcript.selectHash(sha256.New)
 	assert.ErrorIs(t, err, dtlserrors.ErrHandshakeTranscriptHashAlreadySelected)
@@ -116,12 +117,12 @@ func TestHandshakeTranscript13DuplicateHandling(t *testing.T) {
 	assert.NoError(t, transcript.appendCanonical(transcriptMessageID{sender: transcriptSenderClient}, clientHello))
 
 	err := transcript.appendCanonical(transcriptMessageID{sender: transcriptSenderClient}, changedClientHello)
-	assert.ErrorIs(t, err, dtlserrors.ErrHandshakeTranscriptMessageChanged)
+	require.ErrorIs(t, err, dtlserrors.ErrHandshakeTranscriptMessageChanged)
 
-	assert.NoError(t, transcript.appendCanonical(transcriptMessageID{sender: transcriptSenderServer}, serverHello))
+	require.NoError(t, transcript.appendCanonical(transcriptMessageID{sender: transcriptSenderServer}, serverHello))
 
 	sum, err := transcript.SnapshotHash()
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.Equal(t, hashTranscript13(clientHello, serverHello), sum)
 }
 
@@ -141,7 +142,7 @@ func TestAppendVerifiedInboundHandshake13DuplicateHandling(t *testing.T) {
 	assert.Len(t, transcript.order, 1)
 
 	err := transcript.AppendVerifiedInbound(true, cipherSuite, changedClientHello)
-	assert.ErrorIs(t, err, dtlserrors.ErrHandshakeTranscriptMessageChanged)
+	require.ErrorIs(t, err, dtlserrors.ErrHandshakeTranscriptMessageChanged)
 	assert.Equal(t, beforeBytes, transcript.Bytes())
 	assert.Equal(t, beforePending, transcript.pending)
 	assert.Len(t, transcript.order, 1)
@@ -154,7 +155,7 @@ func TestAppendVerifiedInboundHandshakeCacheItems13RequiresExplicitAuthenticatio
 	require.NoError(t, parsedFinished.Unmarshal(rawFinished))
 
 	err := AppendVerifiedInboundHandshakeCacheItems(transcript, nil, []dtlsflight.DecodedHandshakeCacheItem{{Raw: &dtlsflight.HandshakeCacheItem{Typ: handshake.TypeFinished, MessageSequence: 0, Data: rawFinished}, Parsed: parsedFinished}})
-	assert.ErrorIs(t, err, dtlserrors.ErrHandshakeTranscriptExplicitAuthenticationRequired)
+	require.ErrorIs(t, err, dtlserrors.ErrHandshakeTranscriptExplicitAuthenticationRequired)
 	assert.Empty(t, transcript.Bytes())
 	assert.Empty(t, transcript.pending)
 	assert.Empty(t, transcript.order)
@@ -167,7 +168,7 @@ func TestAppendVerifiedInboundHandshakeCacheItemsRejectsRawParsedMismatch(t *tes
 	require.NoError(t, parsedFinished.Unmarshal(rawHandshakeMessage13(t, 0, &handshake.MessageFinished{VerifyData: []byte{0x01}})))
 
 	err := AppendVerifiedInboundHandshakeCacheItems(transcript, nil, []dtlsflight.DecodedHandshakeCacheItem{{Raw: &dtlsflight.HandshakeCacheItem{Typ: handshake.TypeEncryptedExtensions, MessageSequence: 0, Data: rawEncryptedExtensions}, Parsed: parsedFinished}})
-	assert.ErrorIs(t, err, dtlserrors.ErrInvalidHandshakeTranscriptMessage)
+	require.ErrorIs(t, err, dtlserrors.ErrInvalidHandshakeTranscriptMessage)
 	assert.Empty(t, transcript.Bytes())
 }
 
@@ -197,7 +198,7 @@ func TestHandshakeTranscript13HelloRetryRequest(t *testing.T) {
 	expected := hashTranscript13(messageHash, helloRetryRequest, clientHello2, serverHello)
 
 	sum, err := transcript.SnapshotHash()
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.Equal(t, expected, sum)
 	assert.Equal(t, "MessageHash", handshake.TypeMessageHash.String())
 }
@@ -241,11 +242,11 @@ func TestHandshakeTranscript13HelloRetryRequestBinderFork(t *testing.T) {
 	assert.NoError(t, transcript.appendCanonical(transcriptMessageID{sender: transcriptSenderServer}, helloRetryRequest))
 
 	mainSumBefore, err := transcript.SnapshotHash()
-	assert.NoError(t, err)
-	assert.ErrorIs(t, validateCanonicalHandshake(truncatedClientHello2), dtlserrors.ErrInvalidHandshakeTranscriptMessage)
+	require.NoError(t, err)
+	require.ErrorIs(t, validateCanonicalHandshake(truncatedClientHello2), dtlserrors.ErrInvalidHandshakeTranscriptMessage)
 
 	binderTranscriptHash, err := transcript.SnapshotHashWithSuffix(truncatedClientHello2)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 
 	clientHello1Hash := hashTranscript13(clientHello1)
 	messageHash := canonicalTranscriptHandshake13(handshake.TypeMessageHash, clientHello1Hash)
@@ -258,15 +259,15 @@ func TestHandshakeTranscript13HelloRetryRequestBinderFork(t *testing.T) {
 	assert.Equal(t, expectedBinder, binder)
 
 	mainSumAfter, err := transcript.SnapshotHash()
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.Equal(t, mainSumBefore, mainSumAfter)
 
 	clientHello2, truncatedClientHello2WithBinder := pskClientHelloTranscript13(t, binder)
 	assert.Equal(t, truncatedClientHello2, truncatedClientHello2WithBinder)
-	assert.NoError(t, transcript.appendCanonical(transcriptMessageID{sender: transcriptSenderClient, Seq: 1}, clientHello2))
+	require.NoError(t, transcript.appendCanonical(transcriptMessageID{sender: transcriptSenderClient, Seq: 1}, clientHello2))
 
 	sum, err := transcript.SnapshotHash()
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.Equal(t, hashTranscript13(messageHash, helloRetryRequest, clientHello2), sum)
 }
 
@@ -276,7 +277,7 @@ func TestHandshakeTranscript13HelloRetryRequestErrors(t *testing.T) {
 
 	t.Run("hash not selected", func(t *testing.T) {
 		transcript := NewTranscript()
-		assert.NoError(t, transcript.appendCanonical(transcriptMessageID{sender: transcriptSenderClient}, clientHello))
+		require.NoError(t, transcript.appendCanonical(transcriptMessageID{sender: transcriptSenderClient}, clientHello))
 
 		err := transcript.applyHelloRetryRequest()
 		assert.ErrorIs(t, err, dtlserrors.ErrHandshakeTranscriptHashNotSelected)
@@ -548,7 +549,7 @@ func TestInitHandshakeRecordProtection13InstallsDirectionalKeys(t *testing.T) {
 
 func TestInitApplicationRecordProtection13Rekeys(t *testing.T) {
 	cipherSuite := ciphersuite.ForID(cryptosuite.TLS_AES_128_GCM_SHA256)
-	factory := cipherSuite.(cryptosuite.TrafficSuite) //nolint:forcetypeassert // fixed built-in registry.
+	factory := cipherSuite.(cryptosuite.TrafficSuite)
 	secretLen := cipherSuite.HashFunc()().Size()
 	handshakeSecrets := dtlsstate.TrafficSecrets{Client: bytes.Repeat([]byte{0x11}, secretLen), Server: bytes.Repeat([]byte{0x22}, secretLen)}
 	applicationSecrets := dtlsstate.TrafficSecrets{Client: bytes.Repeat([]byte{0x33}, secretLen), Server: bytes.Repeat([]byte{0x44}, secretLen)}
@@ -790,7 +791,7 @@ func TestHandshakeFinishedBaseKeys13(t *testing.T) {
 	assert.Equal(t, serverSecret, serverBaseKey)
 
 	_, err = ClientHandshakeFinishedBaseKey(newTestState13(t, false))
-	assert.ErrorIs(t, err, dtlserrors.ErrLengthMismatch)
+	require.ErrorIs(t, err, dtlserrors.ErrLengthMismatch)
 	_, err = ServerHandshakeFinishedBaseKey(newTestState13(t, false))
 	assert.ErrorIs(t, err, dtlserrors.ErrLengthMismatch)
 }
@@ -810,7 +811,7 @@ func TestFinishedVerifyData13(t *testing.T) {
 	_, err = expectedMAC.Write(transcriptHash)
 	require.NoError(t, err)
 	assert.Equal(t, expectedMAC.Sum(nil), verifyData)
-	assert.NoError(t, verifyFinishedData(sha256.New, baseKey, transcriptHash, verifyData))
+	require.NoError(t, verifyFinishedData(sha256.New, baseKey, transcriptHash, verifyData))
 
 	changedTranscript := append([]byte(nil), transcriptHash...)
 	changedTranscript[0] ^= 0xff
@@ -979,7 +980,7 @@ func makeRawHandshake13(tb testing.TB, header handshake.Header, body []byte) []b
 	tb.Helper()
 
 	rawHeader, err := header.Marshal()
-	assert.NoError(tb, err)
+	require.NoError(tb, err)
 
 	return append(rawHeader, body...)
 }
@@ -1045,7 +1046,7 @@ func pskClientHelloTranscript13(tb testing.TB, binder []byte) ([]byte, []byte) {
 	}
 
 	body, err := msg.Marshal()
-	assert.NoError(tb, err)
+	require.NoError(tb, err)
 
 	full := canonicalTranscriptHandshake13(handshake.TypeClientHello, body)
 	truncatedLen := len(full) - (2 + 1 + len(binder))

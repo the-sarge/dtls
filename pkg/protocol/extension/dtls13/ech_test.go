@@ -6,8 +6,9 @@ package dtls13
 import (
 	"testing"
 
-	"github.com/pion/dtls/v4/pkg/protocol/extension"
 	"github.com/stretchr/testify/require"
+
+	"github.com/pion/dtls/v4/pkg/protocol/extension"
 )
 
 func TestECHExtension(t *testing.T) {

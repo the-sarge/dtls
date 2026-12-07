@@ -10,7 +10,7 @@ import (
 
 // ExtendedMasterSecret represents the presence of the empty
 // extended_master_secret extension.
-type ExtendedMasterSecret struct{}
+type ExtendedMasterSecret struct{} //nolint:recvcheck // Value receivers preserve exported interface satisfaction alongside pointer Unmarshal.
 
 // ExtensionType returns the IANA extension type.
 func (ExtendedMasterSecret) ExtensionType() extension.Type {

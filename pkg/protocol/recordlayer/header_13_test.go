@@ -86,7 +86,7 @@ func TestUnifiedRecordRejectsInvalidInputs(t *testing.T) {
 		require.Error(t, err)
 		require.Empty(t, parsed.Raw())
 	}
-	for n := range len(raw) {
+	for n := range raw {
 		parsed, err := ParseRecord(raw[:n], 2)
 		require.Error(t, err)
 		require.Empty(t, parsed.Raw())

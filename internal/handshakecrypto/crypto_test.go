@@ -13,6 +13,9 @@ import (
 	"math/big"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	dtlserrors "github.com/pion/dtls/v4/internal/errors"
 	dtlscrypto "github.com/pion/dtls/v4/internal/handshakecrypto"
 	"github.com/pion/dtls/v4/pkg/crypto/elliptic"
@@ -21,8 +24,6 @@ import (
 	"github.com/pion/dtls/v4/pkg/crypto/signature"
 	"github.com/pion/dtls/v4/pkg/crypto/signaturehash"
 	"github.com/pion/dtls/v4/pkg/protocol"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 func TestCertificateVerifyVersionSchemes(t *testing.T) {
@@ -36,9 +37,9 @@ func TestCertificateVerifyVersionSchemes(t *testing.T) {
 		for _, version := range []protocol.Version{protocol.Version1_2, protocol.Version1_3} {
 			verifyErr := dtlscrypto.VerifyCertificateVerify([]byte("transcript"), algorithm, signature.ECDSA, signed, certificate.Certificate, version)
 			if version == protocol.Version1_3 && algorithm != hash.SHA256 {
-				assert.ErrorIs(t, verifyErr, dtlserrors.ErrInvalidSignatureAlgorithm)
+				require.ErrorIs(t, verifyErr, dtlserrors.ErrInvalidSignatureAlgorithm)
 			} else {
-				assert.NoError(t, verifyErr)
+				require.NoError(t, verifyErr)
 			}
 		}
 	}
@@ -62,8 +63,6 @@ func TestCertificateVerifyVersionSchemes(t *testing.T) {
 // and x509.ParsePKCS8PrivateKey cannot parse RSA-PSS private keys (fails with
 // "PKCS#8 wrapping contained private key with unknown algorithm: 1.2.840.113549.1.1.10").
 // Therefore we use this cert for OID validation testing only.
-//
-// nolint: gosec
 const rsaPSSCertificate = `
 -----BEGIN CERTIFICATE-----
 MIIDdTCCAimgAwIBAgIUOvVXWgzlj9KVp4TQe+ZATB3PkvswQQYJKoZIhvcNAQEK
@@ -88,7 +87,7 @@ k2mwB2RsEXa29/Xzj1eMyG33CDgo55AtDw==
 -----END CERTIFICATE-----
 `
 
-// nolint: gosec
+//nolint:gosec // Hardcoded test-only private key fixture.
 const rawPrivateKey = `
 -----BEGIN RSA PRIVATE KEY-----
 MIIEowIBAAKCAQEAxIA2BrrnR2sIlATsp7aRBD/3krwZ7vt9dNeoDQAee0s6SuYP
@@ -122,7 +121,7 @@ JPhfPySIPG4UmwE4gW8t79vfOKxnUu2fDD1ZXUYopan6EckACNH/
 func TestGenerateKeySignature(t *testing.T) {
 	block, _ := pem.Decode([]byte(rawPrivateKey))
 	key, err := x509.ParsePKCS1PrivateKey(block.Bytes)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 
 	clientRandom := []byte{0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18, 0x19, 0x1a, 0x1b, 0x1c, 0x1d, 0x1e, 0x1f}
 	serverRandom := []byte{0x70, 0x71, 0x72, 0x73, 0x74, 0x75, 0x76, 0x77, 0x78, 0x79, 0x7a, 0x7b, 0x7c, 0x7d, 0x7e, 0x7f, 0x80, 0x81, 0x82, 0x83, 0x84, 0x85, 0x86, 0x87, 0x88, 0x89, 0x8a, 0x8b, 0x8c, 0x8d, 0x8e, 0x8f}
@@ -146,7 +145,7 @@ func TestGenerateKeySignature(t *testing.T) {
 	}
 
 	signature, err := dtlscrypto.GenerateKeySignature(clientRandom, serverRandom, publicKey, elliptic.X25519, key, hash.SHA256, signature.RSA)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.Equal(t, expectedSignature, signature)
 }
 
@@ -158,16 +157,16 @@ func TestRSAPSSSignatureGeneration(t *testing.T) {
 	// Parse the private key
 	block, _ := pem.Decode([]byte(rawPrivateKey))
 	key, err := x509.ParsePKCS1PrivateKey(block.Bytes)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 
 	// Generate PSS signature
 	sig, err := dtlscrypto.GenerateKeySignature(clientRandom, serverRandom, publicKey, elliptic.X25519, key, hash.SHA256, signature.RSA_PSS_RSAE_SHA256)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.NotNil(t, sig)
 
 	// Verify that PSS signature is different from PKCS#1 v1.5 (PSS is randomized)
 	sig2, err := dtlscrypto.GenerateKeySignature(clientRandom, serverRandom, publicKey, elliptic.X25519, key, hash.SHA256, signature.RSA_PSS_RSAE_SHA256)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	// PSS signatures should be different each time due to random salt
 	assert.NotEqual(t, sig, sig2)
 }
@@ -180,7 +179,7 @@ func TestRSAPSSSignatureVerification(t *testing.T) {
 	// Parse the private key
 	block, _ := pem.Decode([]byte(rawPrivateKey))
 	key, err := x509.ParsePKCS1PrivateKey(block.Bytes)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 
 	// Generate certificate with the public key
 	cert := &x509.Certificate{
@@ -188,16 +187,16 @@ func TestRSAPSSSignatureVerification(t *testing.T) {
 		PublicKey:    &key.PublicKey,
 	}
 	rawCert, err := x509.CreateCertificate(rand.Reader, cert, cert, &key.PublicKey, key)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 
 	// Generate PSS signature
 	sig, err := dtlscrypto.GenerateKeySignature(clientRandom, serverRandom, publicKey, elliptic.X25519, key, hash.SHA256, signature.RSA_PSS_RSAE_SHA256)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 
 	// Verify PSS signature
 	expectedMsg := dtlscrypto.ValueKeyMessage(clientRandom, serverRandom, publicKey, elliptic.X25519)
 	err = dtlscrypto.VerifyKeySignature(expectedMsg, sig, hash.SHA256, signature.RSA_PSS_RSAE_SHA256, [][]byte{rawCert})
-	assert.NoError(t, err)
+	require.NoError(t, err)
 
 	// Verify that PKCS#1 v1.5 verification fails for PSS signature
 	err = dtlscrypto.VerifyKeySignature(expectedMsg, sig, hash.SHA256, signature.RSA, [][]byte{rawCert})
@@ -212,7 +211,7 @@ func TestRSAPSSVsPKCS1v15(t *testing.T) {
 	// Parse the private key
 	block, _ := pem.Decode([]byte(rawPrivateKey))
 	key, err := x509.ParsePKCS1PrivateKey(block.Bytes)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 
 	// Generate certificate
 	cert := &x509.Certificate{
@@ -220,25 +219,25 @@ func TestRSAPSSVsPKCS1v15(t *testing.T) {
 		PublicKey:    &key.PublicKey,
 	}
 	rawCert, err := x509.CreateCertificate(rand.Reader, cert, cert, &key.PublicKey, key)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 
 	expectedMsg := dtlscrypto.ValueKeyMessage(clientRandom, serverRandom, publicKey, elliptic.X25519)
 
 	// Generate and verify PKCS#1 v1.5 signature
 	pkcs1Sig, err := dtlscrypto.GenerateKeySignature(clientRandom, serverRandom, publicKey, elliptic.X25519, key, hash.SHA256, signature.RSA)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	err = dtlscrypto.VerifyKeySignature(expectedMsg, pkcs1Sig, hash.SHA256, signature.RSA, [][]byte{rawCert})
-	assert.NoError(t, err)
+	require.NoError(t, err)
 
 	// Generate and verify PSS signature
 	pssSig, err := dtlscrypto.GenerateKeySignature(clientRandom, serverRandom, publicKey, elliptic.X25519, key, hash.SHA256, signature.RSA_PSS_RSAE_SHA256)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	err = dtlscrypto.VerifyKeySignature(expectedMsg, pssSig, hash.SHA256, signature.RSA_PSS_RSAE_SHA256, [][]byte{rawCert})
-	assert.NoError(t, err)
+	require.NoError(t, err)
 
 	// Verify cross-verification fails
 	err = dtlscrypto.VerifyKeySignature(expectedMsg, pkcs1Sig, hash.SHA256, signature.RSA_PSS_RSAE_SHA256, [][]byte{rawCert})
-	assert.Error(t, err, "PKCS#1 v1.5 signature should not verify as PSS")
+	require.Error(t, err, "PKCS#1 v1.5 signature should not verify as PSS")
 
 	err = dtlscrypto.VerifyKeySignature(expectedMsg, pssSig, hash.SHA256, signature.RSA, [][]byte{rawCert})
 	assert.Error(t, err, "PSS signature should not verify as PKCS#1 v1.5")
@@ -252,7 +251,7 @@ func TestRSAPSSRSAEVariants(t *testing.T) {
 	// Parse the private key
 	block, _ := pem.Decode([]byte(rawPrivateKey))
 	key, err := x509.ParsePKCS1PrivateKey(block.Bytes)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 
 	// Generate certificate with rsaEncryption OID (standard RSA cert)
 	cert := &x509.Certificate{
@@ -260,7 +259,7 @@ func TestRSAPSSRSAEVariants(t *testing.T) {
 		PublicKey:    &key.PublicKey,
 	}
 	rawCert, err := x509.CreateCertificate(rand.Reader, cert, cert, &key.PublicKey, key)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 
 	expectedMsg := dtlscrypto.ValueKeyMessage(clientRandom, serverRandom, publicKey, elliptic.X25519)
 
@@ -282,13 +281,13 @@ func TestRSAPSSRSAEVariants(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			// Generate signature
 			sig, err := dtlscrypto.GenerateKeySignature(clientRandom, serverRandom, publicKey, elliptic.X25519, key, tc.hashAlgo, tc.sigAlgo)
-			assert.NoError(t, err)
+			require.NoError(t, err)
 			assert.NotNil(t, sig)
-			assert.True(t, len(sig) > 0, "Signature should not be empty")
+			assert.NotEmpty(t, sig, "Signature should not be empty")
 
 			// Verify signature
 			err = dtlscrypto.VerifyKeySignature(expectedMsg, sig, tc.hashAlgo, tc.sigAlgo, [][]byte{rawCert})
-			assert.NoError(t, err, "Signature verification should succeed")
+			require.NoError(t, err, "Signature verification should succeed")
 
 			// Verify IsPSS() returns true
 			assert.True(t, tc.sigAlgo.IsPSS(), "Should be identified as PSS algorithm")
@@ -307,14 +306,14 @@ func TestCertificateOIDValidation(t *testing.T) {
 	// Load standard RSA key and cert (has rsaEncryption OID)
 	block, _ := pem.Decode([]byte(rawPrivateKey))
 	rsaKey, err := x509.ParsePKCS1PrivateKey(block.Bytes)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 
 	rsaEncryptionCert := &x509.Certificate{
 		SerialNumber: big.NewInt(1),
 		PublicKey:    &rsaKey.PublicKey,
 	}
 	rsaEncryptionCertBytes, err := x509.CreateCertificate(rand.Reader, rsaEncryptionCert, rsaEncryptionCert, &rsaKey.PublicKey, rsaKey)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 
 	// Load RSA-PSS cert (has id-RSASSA-PSS OID)
 	// We use a locally generated RSA-PSS cert since Go's x509.CreateCertificate doesn't support creating them.
@@ -328,7 +327,7 @@ func TestCertificateOIDValidation(t *testing.T) {
 	t.Run("RSAE_with_rsaEncryption_OID_succeeds", func(t *testing.T) {
 		// Generate signature with RSAE algorithm using rsaEncryption cert
 		sig, err := dtlscrypto.GenerateKeySignature(clientRandom, serverRandom, publicKey, elliptic.X25519, rsaKey, hash.SHA256, signature.RSA_PSS_RSAE_SHA256)
-		assert.NoError(t, err)
+		require.NoError(t, err)
 
 		// Should succeed: RSAE + rsaEncryption OID is valid per RFC 8446
 		err = dtlscrypto.VerifyKeySignature(expectedMsg, sig, hash.SHA256, signature.RSA_PSS_RSAE_SHA256, [][]byte{rsaEncryptionCertBytes})
@@ -345,22 +344,22 @@ func TestCertificateOIDValidation(t *testing.T) {
 	t.Run("PSS_with_rsaEncryption_OID_fails", func(t *testing.T) {
 		// Generate signature with PSS algorithm
 		sig, err := dtlscrypto.GenerateKeySignature(clientRandom, serverRandom, publicKey, elliptic.X25519, rsaKey, hash.SHA256, signature.RSA_PSS_PSS_SHA256)
-		assert.NoError(t, err)
+		require.NoError(t, err)
 
 		// Should fail: PSS algorithm requires id-RSASSA-PSS OID, not rsaEncryption
 		err = dtlscrypto.VerifyKeySignature(expectedMsg, sig, hash.SHA256, signature.RSA_PSS_PSS_SHA256, [][]byte{rsaEncryptionCertBytes})
-		assert.Error(t, err)
+		require.Error(t, err)
 		assert.ErrorIs(t, err, dtlserrors.ErrInvalidCertificateOID)
 	})
 
 	t.Run("RSAE_with_idRSASSAPSS_OID_fails", func(t *testing.T) {
 		// Generate signature with RSAE algorithm
 		sig, err := dtlscrypto.GenerateKeySignature(clientRandom, serverRandom, publicKey, elliptic.X25519, rsaKey, hash.SHA256, signature.RSA_PSS_RSAE_SHA256)
-		assert.NoError(t, err)
+		require.NoError(t, err)
 
 		// Should fail: RSAE algorithm requires rsaEncryption OID, not id-RSASSA-PSS
 		err = dtlscrypto.VerifyKeySignature(expectedMsg, sig, hash.SHA256, signature.RSA_PSS_RSAE_SHA256, [][]byte{pssCertBytes})
-		assert.Error(t, err)
+		require.Error(t, err)
 		assert.ErrorIs(t, err, dtlserrors.ErrInvalidCertificateOID)
 	})
 }

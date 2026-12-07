@@ -7,6 +7,9 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	dtlserrors "github.com/pion/dtls/v4/internal/errors"
 	"github.com/pion/dtls/v4/pkg/crypto/elliptic"
 	"github.com/pion/dtls/v4/pkg/protocol"
@@ -14,8 +17,6 @@ import (
 	"github.com/pion/dtls/v4/pkg/protocol/extension"
 	extension12 "github.com/pion/dtls/v4/pkg/protocol/extension/dtls12"
 	extension13 "github.com/pion/dtls/v4/pkg/protocol/extension/dtls13"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 func TestDecodeExtensionListPreservesRawExtensions(t *testing.T) {
@@ -64,7 +65,7 @@ func TestExtensionContextRegistry(t *testing.T) {
 				assert.Equal(t, expectedAllowed, allowed)
 				if !expectedAllowed {
 					_, err := DecodeRawExtensions([]extension.Raw{{Type: typ}}, context)
-					assert.ErrorIs(t, err, dtlserrors.ErrExtensionNotAllowed)
+					require.ErrorIs(t, err, dtlserrors.ErrExtensionNotAllowed)
 					assertExtensionAlert(t, err, alert.IllegalParameter)
 
 					return
@@ -86,10 +87,12 @@ func TestUnknownExtensionPreservedByContext(t *testing.T) {
 	for _, context := range allExtensionContexts() {
 		t.Run(context.String(), func(t *testing.T) {
 			raw := []extension.Raw{{Type: unknownType, Data: []byte{0x01, 0x02}}}
-			if context == ContextCertificateRequest {
+			switch context {
+			case ContextCertificateRequest:
 				raw = append(raw, rawExtensionValue(t, &extension.SignatureAlgorithms{Schemes: []uint16{0x0403}}))
-			} else if context == ContextHelloRetryRequest {
+			case ContextHelloRetryRequest:
 				raw = append(raw, rawExtensionValue(t, &extension13.SelectedVersion{Version: protocol.Version1_3}))
+			default:
 			}
 
 			decoded, err := DecodeRawExtensions(raw, context)
@@ -106,7 +109,7 @@ func TestUnknownExtensionPreservedByContext(t *testing.T) {
 
 func TestServerNameIsNotAllowedInOrdinaryCertificateRequest(t *testing.T) {
 	_, err := DecodeRawExtensions([]extension.Raw{{Type: extension.TypeServerName}, rawExtensionValue(t, &extension.SignatureAlgorithms{Schemes: []uint16{0x0403}})}, ContextCertificateRequest)
-	assert.ErrorIs(t, err, dtlserrors.ErrExtensionNotAllowed)
+	require.ErrorIs(t, err, dtlserrors.ErrExtensionNotAllowed)
 	assertExtensionAlert(t, err, alert.IllegalParameter)
 }
 
@@ -120,7 +123,7 @@ func TestExtensionBlockRejectsDuplicateTypes(t *testing.T) {
 	for _, typ := range types {
 		t.Run(fmt.Sprintf("%d", typ), func(t *testing.T) {
 			_, err := DecodeRawExtensions([]extension.Raw{{Type: typ}, {Type: typ}}, ContextClientHello)
-			assert.ErrorIs(t, err, dtlserrors.ErrDuplicateExtension)
+			require.ErrorIs(t, err, dtlserrors.ErrDuplicateExtension)
 			assertExtensionAlert(t, err, alert.IllegalParameter)
 		})
 	}
@@ -135,27 +138,27 @@ func TestExtensionBlockOrderingAndDependencies(t *testing.T) {
 		require.NoError(t, err)
 
 		_, err = DecodeRawExtensions([]extension.Raw{psk, modes}, ContextClientHello)
-		assert.ErrorIs(t, err, dtlserrors.ErrPreSharedKeyNotLast)
+		require.ErrorIs(t, err, dtlserrors.ErrPreSharedKeyNotLast)
 		assertExtensionAlert(t, err, alert.IllegalParameter)
 	})
 
 	t.Run("pre shared key requires modes", func(t *testing.T) {
 		_, err := DecodeRawExtensions([]extension.Raw{psk}, ContextClientHello)
-		assert.ErrorIs(t, err, dtlserrors.ErrMissingPSKKeyExchangeModesExtension)
+		require.ErrorIs(t, err, dtlserrors.ErrMissingPSKKeyExchangeModesExtension)
 		assertExtensionAlert(t, err, alert.MissingExtension)
 	})
 
 	t.Run("return routability check requires connection ID", func(t *testing.T) {
 		rrc := rawExtensionValue(t, &extension.ReturnRoutabilityCheck{})
 		_, err := DecodeRawExtensions([]extension.Raw{rrc}, ContextClientHello)
-		assert.ErrorIs(t, err, dtlserrors.ErrMissingConnectionIDExtension)
+		require.ErrorIs(t, err, dtlserrors.ErrMissingConnectionIDExtension)
 		assertExtensionAlert(t, err, alert.MissingExtension)
 	})
 
 	t.Run("early data requires pre shared key", func(t *testing.T) {
 		earlyData := rawExtensionValue(t, &extension13.EarlyData{})
 		_, err := DecodeRawExtensions([]extension.Raw{earlyData}, ContextClientHello)
-		assert.ErrorIs(t, err, dtlserrors.ErrEarlyDataWithoutPreSharedKey)
+		require.ErrorIs(t, err, dtlserrors.ErrEarlyDataWithoutPreSharedKey)
 		assertExtensionAlert(t, err, alert.IllegalParameter)
 	})
 
@@ -163,7 +166,7 @@ func TestExtensionBlockOrderingAndDependencies(t *testing.T) {
 		keyShare := rawExtensionValue(t, &extension13.ClientKeyShare{})
 		versions := rawExtensionValue(t, &extension13.OfferedVersions{Versions: []protocol.Version{protocol.Version1_3}})
 		_, err := DecodeRawExtensions([]extension.Raw{versions, keyShare}, ContextClientHello)
-		assert.ErrorIs(t, err, dtlserrors.ErrKeyShareWithoutSupportedGroups)
+		require.ErrorIs(t, err, dtlserrors.ErrKeyShareWithoutSupportedGroups)
 		assertExtensionAlert(t, err, alert.MissingExtension)
 	})
 
@@ -172,14 +175,14 @@ func TestExtensionBlockOrderingAndDependencies(t *testing.T) {
 		groups := rawExtensionValue(t, &extension.SupportedGroups{Groups: []elliptic.Curve{elliptic.X25519}})
 		signatures := rawExtensionValue(t, &extension.SignatureAlgorithms{Schemes: []uint16{0x0403}})
 		_, err := DecodeRawExtensions([]extension.Raw{versions, groups, signatures}, ContextClientHello)
-		assert.ErrorIs(t, err, dtlserrors.ErrSupportedGroupsWithoutKeyShare)
+		require.ErrorIs(t, err, dtlserrors.ErrSupportedGroupsWithoutKeyShare)
 		assertExtensionAlert(t, err, alert.MissingExtension)
 	})
 
 	t.Run("DTLS 1.3 without PSK requires certificate auth extensions", func(t *testing.T) {
 		versions := rawExtensionValue(t, &extension13.OfferedVersions{Versions: []protocol.Version{protocol.Version1_3}})
 		_, err := DecodeRawExtensions([]extension.Raw{versions}, ContextClientHello)
-		assert.ErrorIs(t, err, dtlserrors.ErrMissingClientHelloExtension)
+		require.ErrorIs(t, err, dtlserrors.ErrMissingClientHelloExtension)
 		assertExtensionAlert(t, err, alert.MissingExtension)
 	})
 
@@ -188,7 +191,7 @@ func TestExtensionBlockOrderingAndDependencies(t *testing.T) {
 			Groups: []elliptic.Curve{elliptic.X25519, elliptic.X25519},
 		})
 		_, err := DecodeRawExtensions([]extension.Raw{groups}, ContextClientHello)
-		assert.ErrorIs(t, err, dtlserrors.ErrDuplicateSupportedGroup)
+		require.ErrorIs(t, err, dtlserrors.ErrDuplicateSupportedGroup)
 		assertExtensionAlert(t, err, alert.IllegalParameter)
 	})
 
@@ -198,7 +201,7 @@ func TestExtensionBlockOrderingAndDependencies(t *testing.T) {
 		})
 		wrongOrder := rawExtensionValue(t, &extension13.ClientKeyShare{Shares: []extension13.KeyShareEntry{{Group: elliptic.P256, KeyExchange: []byte{0x01}}, {Group: elliptic.X25519, KeyExchange: []byte{0x02}}}})
 		_, err := DecodeRawExtensions([]extension.Raw{groups, wrongOrder}, ContextClientHello)
-		assert.ErrorIs(t, err, dtlserrors.ErrKeyShareGroupNotOffered)
+		require.ErrorIs(t, err, dtlserrors.ErrKeyShareGroupNotOffered)
 		assertExtensionAlert(t, err, alert.IllegalParameter)
 
 		validSubset := rawExtensionValue(t, &extension13.ClientKeyShare{Shares: []extension13.KeyShareEntry{{Group: elliptic.P256, KeyExchange: []byte{0x01}}}})
@@ -208,33 +211,33 @@ func TestExtensionBlockOrderingAndDependencies(t *testing.T) {
 
 	t.Run("certificate request requires signature algorithms", func(t *testing.T) {
 		_, err := DecodeRawExtensions(nil, ContextCertificateRequest)
-		assert.ErrorIs(t, err, dtlserrors.ErrMissingSignatureAlgorithmsExtension)
+		require.ErrorIs(t, err, dtlserrors.ErrMissingSignatureAlgorithmsExtension)
 		assertExtensionAlert(t, err, alert.MissingExtension)
 	})
 
 	t.Run("HelloRetryRequest requires supported versions", func(t *testing.T) {
 		_, err := DecodeRawExtensions(nil, ContextHelloRetryRequest)
-		assert.ErrorIs(t, err, dtlserrors.ErrMissingSupportedVersionsExtension)
+		require.ErrorIs(t, err, dtlserrors.ErrMissingSupportedVersionsExtension)
 		assertExtensionAlert(t, err, alert.MissingExtension)
 	})
 }
 
 func TestExtensionBlockValidatesPlacementBeforePayload(t *testing.T) {
 	_, err := DecodeRawExtensions([]extension.Raw{{Type: extension.TypeALPN, Data: []byte{0x00, 0x00}}, {Type: extension.TypeExtendedMasterSecret}}, ContextEncryptedExtensions)
-	assert.ErrorIs(t, err, dtlserrors.ErrExtensionNotAllowed)
+	require.ErrorIs(t, err, dtlserrors.ErrExtensionNotAllowed)
 	assertExtensionAlert(t, err, alert.IllegalParameter)
 }
 
 func TestExtensionErrorClassification(t *testing.T) {
 	t.Run("framing", func(t *testing.T) {
 		_, err := DecodeExtensionList([]byte{0x00}, ContextClientHello)
-		assert.ErrorIs(t, err, dtlserrors.ErrBufferTooSmall)
+		require.ErrorIs(t, err, dtlserrors.ErrBufferTooSmall)
 		assertExtensionAlert(t, err, alert.DecodeError)
 	})
 
 	t.Run("payload", func(t *testing.T) {
 		_, err := DecodeRawExtensions([]extension.Raw{{Type: extension.TypeALPN, Data: []byte{0x00, 0x00}}}, ContextEncryptedExtensions)
-		assert.ErrorIs(t, err, extension.ErrALPNInvalidFormat)
+		require.ErrorIs(t, err, extension.ErrALPNInvalidFormat)
 		assertExtensionAlert(t, err, alert.DecodeError)
 	})
 }

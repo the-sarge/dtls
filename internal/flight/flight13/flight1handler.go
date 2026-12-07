@@ -268,5 +268,5 @@ func validateRetryRequestVersion(sh *handshake.MessageServerHello) (*alert.Alert
 		return &alert.Alert{Level: alert.Fatal, Description: description}, err
 	}
 
-	return nil, nil //nolint:nilnil
+	return nil, nil //nolint:nilnil // No alert and no error signals normal flight progression.
 }

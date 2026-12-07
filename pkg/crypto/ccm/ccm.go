@@ -133,7 +133,7 @@ func (c *ccm) tag(nonce, plaintext, adata []byte) ([]byte, error) {
 	c.b.Encrypt(mac[:], mac[:])
 
 	var block [ccmBlockSize]byte
-	if adataLength := uint64(len(adata)); adataLength > 0 { //nolint:nestif
+	if adataLength := uint64(len(adata)); adataLength > 0 {
 		// First adata block includes adata length
 		// RFC 3610 section 2.2, NIST SP 800-38C A.2.2: lengths of 0xff00 and
 		// above are marked with 0xff 0xfe (4-byte length) or 0xff 0xff
@@ -192,14 +192,14 @@ func (c *ccm) Seal(dst, nonce, plaintext, adata []byte) []byte {
 	tag, err := c.tag(nonce, plaintext, adata)
 	if err != nil {
 		// The cipher.AEAD interface doesn't allow for an error return.
-		panic(err) // nolint
+		panic(err)
 	}
 
 	var iv, s0 [ccmBlockSize]byte
 	iv[0] = c.L - 1
 	copy(iv[1:ccmBlockSize-c.L], nonce)
 	c.b.Encrypt(s0[:], iv[:])
-	for i := 0; i < int(c.M); i++ {
+	for i := range c.M {
 		tag[i] ^= s0[i]
 	}
 	iv[len(iv)-1] |= 1
@@ -227,7 +227,7 @@ func (c *ccm) Open(dst, nonce, ciphertext, adata []byte) ([]byte, error) {
 	iv[0] = c.L - 1
 	copy(iv[1:ccmBlockSize-c.L], nonce)
 	c.b.Encrypt(s0[:], iv[:])
-	for i := 0; i < int(c.M); i++ {
+	for i := range c.M {
 		tag[i] ^= s0[i]
 	}
 	iv[len(iv)-1] |= 1

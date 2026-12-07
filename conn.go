@@ -20,6 +20,11 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/pion/logging"
+	"github.com/pion/transport/v5/deadline"
+	"github.com/pion/transport/v5/netctx"
+	"github.com/pion/transport/v5/replaydetector"
+
 	dtlsciphersuite "github.com/pion/dtls/v4/internal/ciphersuite"
 	"github.com/pion/dtls/v4/internal/closer"
 	dtlsconfig "github.com/pion/dtls/v4/internal/config"
@@ -42,10 +47,6 @@ import (
 	"github.com/pion/dtls/v4/pkg/protocol/alert"
 	"github.com/pion/dtls/v4/pkg/protocol/handshake"
 	"github.com/pion/dtls/v4/pkg/protocol/recordlayer"
-	"github.com/pion/logging"
-	"github.com/pion/transport/v5/deadline"
-	"github.com/pion/transport/v5/netctx"
-	"github.com/pion/transport/v5/replaydetector"
 )
 
 const (
@@ -319,7 +320,7 @@ func newConn(nextConn net.PacketConn, rAddr net.Addr, configValues connConfigVal
 		cancelHandshaker:      func() {},
 		cancelHandshakeReader: func() {},
 
-		replayProtectionWindow: uint(configValues.replayProtectionWindow), //nolint:gosec // G115
+		replayProtectionWindow: uint(configValues.replayProtectionWindow),
 
 		state: dtlsstate.NewActive(isClient),
 	}
@@ -745,7 +746,7 @@ func copyDecrypted(buff []byte, out any) (int, bool, error) {
 		copy(buff, val)
 
 		return len(val), true, nil
-	case (error):
+	case error:
 		return 0, true, val
 	}
 
@@ -1331,7 +1332,7 @@ func (c *Conn) encodeRecord(
 	header := recordlayer.RecordConfig{
 		Version:        protocol.Version1_2,
 		ContentType:    contentType,
-		Epoch:          uint16(epoch), //nolint:gosec // Checked before fixed-header encoding.
+		Epoch:          uint16(epoch),
 		SequenceNumber: seq,
 	}
 	payload := plaintext
@@ -1387,10 +1388,10 @@ func (c *Conn) marshalLegacyCIDPlaintext(plaintext []byte, contentType protocol.
 	if len(plaintext)+1 > maxCIDInnerPlaintextLen {
 		return nil, dtlserrors.ErrInvalidPacketLength
 	}
-	if paddingLen > uint(maxCIDInnerPlaintextLen-len(plaintext)-1) { //nolint:gosec // Non-negative and bounded.
+	if paddingLen > uint(maxCIDInnerPlaintextLen-len(plaintext)-1) {
 		return nil, dtlserrors.ErrInvalidPacketLength
 	}
-	payload, err := recordlayer.MarshalInnerPlaintext(plaintext, contentType, int(paddingLen)) //nolint:gosec // Bounded by maxCIDInnerPlaintextLen above.
+	payload, err := recordlayer.MarshalInnerPlaintext(plaintext, contentType, int(paddingLen))
 	if err != nil {
 		return nil, err
 	}
@@ -1845,7 +1846,7 @@ func (c *Conn) handshakeFragmentSearchBound(layout handshakeRecordLayout, length
 // readBufferPools caches read buffer pools by size so buffers are reused across
 // connections. Only a small bounded set of distinct sizes is expected in a
 // program.
-var readBufferPools sync.Map //nolint:gochecknoglobals // map[int]*sync.Pool
+var readBufferPools sync.Map
 
 // readBufferPoolForSize returns the shared read buffer pool for size.
 func readBufferPoolForSize(size int) *sync.Pool {
@@ -3133,8 +3134,7 @@ func (c *Conn) processIncomingPacket(ctx context.Context, buf []byte, rAddr net.
 		}
 	}
 
-	var receivedAlert *alertError
-	if errors.As(err, &receivedAlert) {
+	if receivedAlert, ok := errors.AsType[*alertError](err); ok {
 		if receivedAlert.IsFatalOrCloseNotify() {
 			return packetOutcome{}, receivedAlert
 		}
@@ -3178,7 +3178,7 @@ func (c *Conn) signalHandshakeTerminated(err error) {
 
 func (c *Conn) notify(ctx context.Context, level alert.Level, desc alert.Description) error {
 	common := dtlsstate.CommonState(c.state)
-	if level == alert.Fatal && len(common.SessionID) > 0 { //nolint:nestif
+	if level == alert.Fatal && len(common.SessionID) > 0 {
 		if common.LocalVersion == protocol.Version1_2 {
 			// According to the RFC, we need to delete the stored session.
 			// https://datatracker.ietf.org/doc/html/rfc5246#section-7.2
@@ -3582,8 +3582,7 @@ func (c *Conn) classifyReadLoopError(err error) readLoopErrorAction {
 	if c.detached != nil && c.isConnectionClosed() {
 		return readLoopStop
 	}
-	var receivedAlert *alertError
-	if errors.As(err, &receivedAlert) {
+	if receivedAlert, ok := errors.AsType[*alertError](err); ok {
 		return c.classifyReadAlert(receivedAlert)
 	}
 
@@ -3628,7 +3627,6 @@ func (c *Conn) deliverReadError(ctx context.Context, err error) {
 	}
 }
 
-//nolint:contextcheck
 func (c *Conn) handshake(ctx context.Context, start handshakeStart) error {
 	if err := c.setupHandshakeFSM(start); err != nil {
 		return err
@@ -3710,7 +3708,6 @@ func (c *Conn) setupHandshakeFSM(start handshakeStart) error {
 	return nil
 }
 
-//nolint:contextcheck
 func (c *Conn) runHandshakeFSM(ctxHs context.Context, initialState dtlshandshake.State, firstErr chan<- error) {
 	err := c.fsm.Run(ctxHs, handshakeConn{c}, initialState)
 	if !errors.Is(err, context.Canceled) {
@@ -3722,7 +3719,6 @@ func (c *Conn) runHandshakeFSM(ctxHs context.Context, initialState dtlshandshake
 	}
 }
 
-//nolint:contextcheck
 func (c *Conn) runHandshakeReader(ctxRead context.Context, firstErr chan<- error) {
 	for {
 		err := c.readAfterStart(ctxRead)
@@ -3755,7 +3751,7 @@ func (c *Conn) runHandshakeReader(ctxRead context.Context, firstErr chan<- error
 			if errors.Is(err, context.Canceled) {
 				c.log.Trace("handshake timeouts - closing underlying connection")
 			}
-			_ = c.close(false) //nolint:contextcheck
+			_ = c.close(false)
 		}
 
 		return

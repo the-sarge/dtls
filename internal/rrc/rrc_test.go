@@ -8,10 +8,11 @@ import (
 	"testing"
 	"time"
 
-	dtlserrors "github.com/pion/dtls/v4/internal/errors"
-	"github.com/pion/dtls/v4/pkg/protocol"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	dtlserrors "github.com/pion/dtls/v4/internal/errors"
+	"github.com/pion/dtls/v4/pkg/protocol"
 )
 
 func TestPathValidation(t *testing.T) {
@@ -53,7 +54,7 @@ func TestAntiAmplificationBudgetIsPerCandidate(t *testing.T) {
 	manager.recordReceived(second, active, 4)
 
 	require.NoError(t, manager.Reserve(first, active, 30))
-	assert.ErrorIs(t, manager.Reserve(first, active, 1), dtlserrors.ErrAntiAmplificationLimit)
+	require.ErrorIs(t, manager.Reserve(first, active, 1), dtlserrors.ErrAntiAmplificationLimit)
 	require.NoError(t, manager.Reserve(second, active, 12))
 	assert.ErrorIs(t, manager.Reserve(second, active, 1), dtlserrors.ErrAntiAmplificationLimit)
 }

@@ -6,8 +6,9 @@ package protocol
 import (
 	"testing"
 
-	dtlserrors "github.com/pion/dtls/v4/internal/errors"
 	"github.com/stretchr/testify/assert"
+
+	dtlserrors "github.com/pion/dtls/v4/internal/errors"
 )
 
 func TestChangeCipherSpecRoundTrip(t *testing.T) {

@@ -17,7 +17,7 @@ const (
 )
 
 // PSKKeyExchangeModes is the ClientHello psk_key_exchange_modes payload.
-type PSKKeyExchangeModes struct {
+type PSKKeyExchangeModes struct { //nolint:recvcheck // Value receivers preserve exported interface satisfaction alongside pointer Unmarshal.
 	Modes []PSKKeyExchangeMode
 }
 

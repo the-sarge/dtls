@@ -17,7 +17,7 @@ import (
 )
 
 // MessageServerKeyExchange supports ECDH and PSK.
-type MessageServerKeyExchange struct {
+type MessageServerKeyExchange struct { //nolint:recvcheck // Value receivers preserve exported interface satisfaction alongside pointer Unmarshal.
 	IdentityHint []byte
 
 	EllipticCurveType  elliptic.CurveType

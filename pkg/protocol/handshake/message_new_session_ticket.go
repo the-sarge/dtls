@@ -23,7 +23,7 @@ const (
 // DTLS 1.3 connection.
 //
 // https://datatracker.ietf.org/doc/html/rfc8446#section-4.6.1
-type MessageNewSessionTicket struct {
+type MessageNewSessionTicket struct { //nolint:recvcheck // Value receivers preserve exported interface satisfaction alongside pointer Unmarshal.
 	TicketLifetime uint32
 	TicketAgeAdd   uint32
 	TicketNonce    []byte

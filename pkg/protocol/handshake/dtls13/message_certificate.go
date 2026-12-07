@@ -8,11 +8,12 @@ import (
 	"bytes"
 	"encoding/binary"
 
+	"golang.org/x/crypto/cryptobyte"
+
 	dtlserrors "github.com/pion/dtls/v4/internal/errors"
 	"github.com/pion/dtls/v4/internal/handshakewire"
 	"github.com/pion/dtls/v4/internal/util"
 	"github.com/pion/dtls/v4/pkg/protocol/extension"
-	"golang.org/x/crypto/cryptobyte"
 )
 
 // CertificateEntry represents a single certificate entry in the DTLS 1.3 Certificate message.
@@ -33,7 +34,7 @@ type CertificateEntry struct {
 // This message is used to transport the certificate chain and associated extensions.
 //
 // https://datatracker.ietf.org/doc/html/rfc8446#section-4.4.2
-type MessageCertificate struct {
+type MessageCertificate struct { //nolint:recvcheck // Value receivers preserve exported interface satisfaction alongside pointer Unmarshal.
 	// CertificateRequestContext is an opaque value that binds this certificate
 	// to a specific CertificateRequest (for client certificates) or is empty
 	// for server certificates.
@@ -149,11 +150,11 @@ func (m *MessageCertificate) prepareMarshal() ([][]byte, int, int, error) {
 
 func (m *MessageCertificate) marshalTo(out []byte, extensions [][]byte, certsSize int) {
 	// Start with certificate_request_context (1-byte length prefix)
-	//nolint:gosec // G115: certificate_request_context length is validated to be <= 255 above.
+
 	offset := 0
 	out[0] = byte(len(m.CertificateRequestContext)) //nolint:gosec // G115
 	offset += 1
-	offset += copy(out[offset:], m.CertificateRequestContext) //nolint:gosec // G115
+	offset += copy(out[offset:], m.CertificateRequestContext)
 
 	// Add certificate_list with 3-byte length prefix
 	util.PutBigEndianUint24(out[offset:], uint32(certsSize)) //nolint:gosec // G115

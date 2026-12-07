@@ -23,7 +23,7 @@ import (
 //	client MUST retransmit the ClientHello with the cookie added.
 //
 //	https://tools.ietf.org/html/rfc6347#section-4.2.1
-type MessageHelloVerifyRequest struct {
+type MessageHelloVerifyRequest struct { //nolint:recvcheck // Value receivers preserve exported interface satisfaction alongside pointer Unmarshal.
 	Version protocol.Version
 	Cookie  []byte
 }

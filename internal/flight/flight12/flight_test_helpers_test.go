@@ -6,11 +6,12 @@ package flight12
 import (
 	"context"
 
+	"github.com/stretchr/testify/require"
+
 	dtlsconfig "github.com/pion/dtls/v4/internal/config"
 	dtlsflight "github.com/pion/dtls/v4/internal/flight"
 	dtlsstate "github.com/pion/dtls/v4/internal/state"
 	"github.com/pion/dtls/v4/pkg/protocol/alert"
-	"github.com/stretchr/testify/require"
 )
 
 func parseForTest(testingT require.TestingT, flight Flight, ctx context.Context, conn dtlsflight.Conn, state *dtlsstate.State12, cache *dtlsflight.Cache, cfg *dtlsconfig.HandshakeConfig) (Flight, *alert.Alert, error) {
@@ -29,7 +30,7 @@ func generateForTest(
 	flight Flight,
 	conn dtlsflight.Conn,
 	state *dtlsstate.State12,
-	cache *dtlsflight.Cache, //nolint:unparam
+	cache *dtlsflight.Cache,
 	cfg *dtlsconfig.HandshakeConfig,
 ) ([]*dtlsflight.Outbound, *alert.Alert, error) {
 	if helper, ok := testingT.(interface{ Helper() }); ok {

@@ -11,7 +11,7 @@ import (
 )
 
 // SupportedPointFormats is the ec_point_formats extension payload.
-type SupportedPointFormats struct {
+type SupportedPointFormats struct { //nolint:recvcheck // Value receivers preserve exported interface satisfaction alongside pointer Unmarshal.
 	PointFormats []elliptic.CurvePointFormat
 }
 

@@ -18,7 +18,7 @@ const (
 // MessageKeyUpdate requests an update of DTLS 1.3 application traffic keys.
 //
 // https://datatracker.ietf.org/doc/html/rfc8446#section-4.6.3
-type MessageKeyUpdate struct {
+type MessageKeyUpdate struct { //nolint:recvcheck // Value receivers preserve exported interface satisfaction alongside pointer Unmarshal.
 	RequestUpdate KeyUpdateRequest
 }
 

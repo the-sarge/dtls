@@ -12,7 +12,7 @@ import (
 
 // EarlyData is the empty early_data payload in ClientHello and
 // EncryptedExtensions.
-type EarlyData struct{}
+type EarlyData struct{} //nolint:recvcheck // Value receivers preserve exported interface satisfaction alongside pointer Unmarshal.
 
 // ExtensionType returns the IANA extension type.
 func (EarlyData) ExtensionType() extension.Type { return extension.TypeEarlyData }
@@ -33,7 +33,7 @@ func (*EarlyData) UnmarshalData(data []byte) error {
 }
 
 // MaxEarlyData is the NewSessionTicket early_data payload.
-type MaxEarlyData struct {
+type MaxEarlyData struct { //nolint:recvcheck // Value receivers preserve exported interface satisfaction alongside pointer Unmarshal.
 	Size uint32
 }
 

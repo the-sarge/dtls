@@ -7,11 +7,12 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	dtlserrors "github.com/pion/dtls/v4/internal/errors"
 	"github.com/pion/dtls/v4/pkg/crypto/hash"
 	"github.com/pion/dtls/v4/pkg/crypto/signature"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 func TestHandshakeMessageCertificateVerify(t *testing.T) {
@@ -25,11 +26,11 @@ func TestHandshakeMessageCertificateVerify(t *testing.T) {
 	parsedCertificateVerify := &MessageCertificateVerify{HashAlgorithm: hash.Algorithm(rawCertificateVerify[0]), SignatureAlgorithm: signature.Algorithm(rawCertificateVerify[1]), Signature: rawCertificateVerify[4:]}
 
 	c := &MessageCertificateVerify{}
-	assert.NoError(t, c.Unmarshal(rawCertificateVerify))
+	require.NoError(t, c.Unmarshal(rawCertificateVerify))
 	assert.Equal(t, parsedCertificateVerify, c)
 
 	raw, err := c.Marshal()
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.Equal(t, rawCertificateVerify, raw)
 }
 
@@ -75,7 +76,7 @@ func TestHandshakeMessageCertificateVerify_InvalidAlgorithmValue(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			cert.Signature = []byte{0x00}
 			raw, err := cert.Marshal()
-			assert.ErrorIs(t, err, dtlserrors.ErrInvalidSignHashAlgorithm)
+			require.ErrorIs(t, err, dtlserrors.ErrInvalidSignHashAlgorithm)
 			assert.Nil(t, raw)
 
 			out := make([]byte, cert.MarshalSize())
@@ -83,7 +84,7 @@ func TestHandshakeMessageCertificateVerify_InvalidAlgorithmValue(t *testing.T) {
 				out[i] = 0xaa
 			}
 			n, err := cert.MarshalTo(out)
-			assert.ErrorIs(t, err, dtlserrors.ErrInvalidSignHashAlgorithm)
+			require.ErrorIs(t, err, dtlserrors.ErrInvalidSignHashAlgorithm)
 			assert.Zero(t, n)
 			assert.NotContains(t, out, byte(0x00))
 		})

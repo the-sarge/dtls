@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestHandshakeMessageServerHelloDone(t *testing.T) {
@@ -14,10 +15,10 @@ func TestHandshakeMessageServerHelloDone(t *testing.T) {
 	parsedServerHelloDone := &MessageServerHelloDone{}
 
 	c := &MessageServerHelloDone{}
-	assert.NoError(t, c.Unmarshal(rawServerHelloDone))
+	require.NoError(t, c.Unmarshal(rawServerHelloDone))
 	assert.Equal(t, parsedServerHelloDone, c)
 
 	raw, err := c.Marshal()
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.Equal(t, rawServerHelloDone, raw)
 }

@@ -11,11 +11,12 @@ import (
 	"hash"
 	"slices"
 
+	"golang.org/x/crypto/cryptobyte"
+
 	"github.com/pion/dtls/v4/internal/clienthello"
 	"github.com/pion/dtls/v4/pkg/protocol"
 	"github.com/pion/dtls/v4/pkg/protocol/extension"
 	extension13 "github.com/pion/dtls/v4/pkg/protocol/extension/dtls13"
-	"golang.org/x/crypto/cryptobyte"
 )
 
 // RejectionError reports authenticated ECH rejection. RetryConfigList may be
@@ -220,7 +221,7 @@ func prepareInnerExtensions(exts []extension.Raw) ([]extension.Raw, int, error) 
 	nameLength := -1
 	innerExts := make([]extension.Raw, 0, len(exts)+1)
 	for _, ext := range exts {
-		switch ext.Type { //nolint:exhaustive
+		switch ext.Type { //nolint:exhaustive // Only disallowed ECH inner extensions are rejected here.
 		case extension.TypeEncryptedClientHello, extension.TypeECHOuterExtensions,
 			extension.TypePreSharedKey, extension.TypeCookie:
 			return nil, 0, ErrUnsupported

@@ -22,6 +22,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/pion/logging"
+
 	"github.com/pion/dtls/v4/internal/ech"
 	dtlserrors "github.com/pion/dtls/v4/internal/errors"
 	dtlscrypto "github.com/pion/dtls/v4/internal/handshakecrypto"
@@ -33,7 +35,6 @@ import (
 	"github.com/pion/dtls/v4/pkg/protocol"
 	"github.com/pion/dtls/v4/pkg/protocol/extension"
 	"github.com/pion/dtls/v4/pkg/protocol/handshake"
-	"github.com/pion/logging"
 )
 
 type ClientAuthType int
@@ -436,7 +437,7 @@ func validSessionMetadata(session internalstate.Session, isClient bool) bool {
 func (c *HandshakeConfig) verifySessionCertificate(raw [][]byte) ([][]*x509.Certificate, error) {
 	if c.InsecureSkipVerify {
 		return nil, nil
-	} //nolint:nilnil // Verification was explicitly disabled.
+	}
 	algs := c.LocalCertSignatureSchemes
 	if len(algs) == 0 {
 		algs = c.LocalSignatureSchemes

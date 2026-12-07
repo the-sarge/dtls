@@ -15,7 +15,7 @@ import (
 // messages MUST verify that the contents are correct.
 //
 // https://tools.ietf.org/html/rfc5246#section-7.4.9
-type MessageFinished struct {
+type MessageFinished struct { //nolint:recvcheck // Value receivers preserve exported interface satisfaction alongside pointer Unmarshal.
 	VerifyData []byte
 }
 

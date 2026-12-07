@@ -8,15 +8,16 @@ import (
 	"math"
 	"testing"
 
-	"github.com/pion/dtls/v4/internal/ciphersuite"
-	cryptosuite "github.com/pion/dtls/v4/pkg/crypto/ciphersuite"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/pion/dtls/v4/internal/ciphersuite"
+	cryptosuite "github.com/pion/dtls/v4/pkg/crypto/ciphersuite"
 )
 
 func TestTrafficKeyStateAdvancesDirectionsIndependently(t *testing.T) {
 	suite := ciphersuite.ForID(cryptosuite.TLS_AES_128_GCM_SHA256)
-	factory := suite.(cryptosuite.TrafficSuite) //nolint:forcetypeassert // fixed built-in registry.
+	factory := suite.(cryptosuite.TrafficSuite)
 	secretSize := suite.HashFunc()().Size()
 	writeSecret0 := bytes.Repeat([]byte{0x10}, secretSize)
 	readSecret0 := bytes.Repeat([]byte{0x20}, secretSize)
@@ -136,7 +137,7 @@ func TestTrafficKeyStateRetainsRequiredEpochs(t *testing.T) {
 
 func TestTrafficGenerationCloneCopiesSecret(t *testing.T) {
 	suite := ciphersuite.ForID(cryptosuite.TLS_AES_128_GCM_SHA256)
-	factory := suite.(cryptosuite.TrafficSuite) //nolint:forcetypeassert // fixed built-in registry.
+	factory := suite.(cryptosuite.TrafficSuite)
 	secret := bytes.Repeat([]byte{0x42}, suite.HashFunc()().Size())
 	trafficSecret, err := ciphersuite.NewTrafficSecret(secret)
 	require.NoError(t, err)

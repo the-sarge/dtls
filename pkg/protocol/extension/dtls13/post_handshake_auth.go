@@ -9,7 +9,7 @@ import (
 )
 
 // PostHandshakeAuth is the empty post_handshake_auth payload.
-type PostHandshakeAuth struct{}
+type PostHandshakeAuth struct{} //nolint:recvcheck // Value receivers preserve exported interface satisfaction alongside pointer Unmarshal.
 
 // ExtensionType returns the IANA extension type.
 func (PostHandshakeAuth) ExtensionType() extension.Type {

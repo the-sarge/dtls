@@ -12,12 +12,13 @@ import (
 	"testing"
 	"time"
 
-	dtlserrors "github.com/pion/dtls/v4/internal/errors"
-	"github.com/pion/dtls/v4/internal/handshakewire"
-	"github.com/pion/dtls/v4/pkg/protocol/extension"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"golang.org/x/crypto/cryptobyte"
+
+	dtlserrors "github.com/pion/dtls/v4/internal/errors"
+	"github.com/pion/dtls/v4/internal/handshakewire"
+	"github.com/pion/dtls/v4/pkg/protocol/extension"
 )
 
 func TestHandshakeMessageCertificate(t *testing.T) {
@@ -93,19 +94,19 @@ func TestHandshakeMessageCertificate(t *testing.T) {
 			if test.expErr != nil {
 				assert.ErrorIs(t, err, test.expErr)
 			} else {
-				assert.NoError(t, err)
+				require.NoError(t, err)
 				assert.Equal(t, test.parsedCertificate.CertificateRequestContext, cert.CertificateRequestContext)
-				assert.Equal(t, len(test.parsedCertificate.CertificateList), len(cert.CertificateList))
+				assert.Len(t, cert.CertificateList, len(test.parsedCertificate.CertificateList))
 
 				// Verify certificate can be parsed
 				if len(cert.CertificateList) > 0 {
 					cert, err := x509.ParseCertificate(cert.CertificateList[0].CertificateData)
-					assert.NoError(t, err)
+					require.NoError(t, err)
 					assert.Equal(t, x509.ECDSAWithSHA256, cert.SignatureAlgorithm)
 				}
 
 				raw, err := cert.Marshal()
-				assert.NoError(t, err)
+				require.NoError(t, err)
 				assert.Equal(t, test.rawCertificate, raw)
 			}
 		})
@@ -196,7 +197,7 @@ func TestMessageCertificate_CertListAtExactBoundary(t *testing.T) {
 	msg := &MessageCertificate{CertificateRequestContext: []byte{}, CertificateList: []CertificateEntry{{CertificateData: certData, Extensions: []extension.Value{}}}}
 
 	data, err := msg.Marshal()
-	assert.NoError(t, err)
+	require.NoError(t, err)
 
 	// Verify the certificate_list is exactly at the boundary
 	// data format: [1 byte context_len][context][3 bytes cert_list_len][cert_list]
@@ -207,8 +208,8 @@ func TestMessageCertificate_CertListAtExactBoundary(t *testing.T) {
 	// Verify round-trip
 	out := &MessageCertificate{}
 	err = out.Unmarshal(data)
-	assert.NoError(t, err)
-	assert.Equal(t, len(msg.CertificateList[0].CertificateData), len(out.CertificateList[0].CertificateData))
+	require.NoError(t, err)
+	assert.Len(t, out.CertificateList[0].CertificateData, len(msg.CertificateList[0].CertificateData))
 }
 
 func TestMessageCertificate_UnmarshalBufferTooSmall(t *testing.T) {
@@ -322,9 +323,9 @@ func TestParseCertificateEntry_GeneratedCertificateWithExtensions(t *testing.T) 
 	str := cryptobyte.String(data)
 	entry, err := parseCertificate13Entry(&str)
 	require.NoError(t, err)
-	assert.Equal(t, 0, len(str)) // Ensure all data was consumed
+	assert.Empty(t, str) // Ensure all data was consumed
 	assert.Equal(t, certDER, entry.CertificateData)
-	assert.Equal(t, 1, len(entry.Extensions))
+	assert.Len(t, entry.Extensions, 1)
 	assert.Equal(t, unknownCertificateExtension, entry.Extensions[0].ExtensionType())
 
 	// Verify the certificate is valid
@@ -384,5 +385,5 @@ func marshalUnmarshalMessageCertificateAndVerifyMatch(t *testing.T, in *MessageC
 
 	// Verify before/after marshal/unmarshal match
 	assert.Equal(t, in.CertificateRequestContext, out.CertificateRequestContext)
-	assert.EqualValues(t, in.CertificateList, out.CertificateList)
+	assert.Equal(t, in.CertificateList, out.CertificateList)
 }

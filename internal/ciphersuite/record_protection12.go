@@ -13,11 +13,12 @@ import (
 	"encoding/binary"
 	"sync"
 
+	"golang.org/x/crypto/chacha20poly1305"
+
 	dtlserrors "github.com/pion/dtls/v4/internal/errors"
 	"github.com/pion/dtls/v4/pkg/crypto/ccm"
 	cryptosuite "github.com/pion/dtls/v4/pkg/crypto/ciphersuite"
 	"github.com/pion/dtls/v4/pkg/crypto/prf"
-	"golang.org/x/crypto/chacha20poly1305"
 )
 
 const (
@@ -40,7 +41,7 @@ type aeadProtection struct {
 // every GC, and the first Get on an empty pool goes through a process-wide
 // lock, so one pool per connection makes every connection contend on that
 // lock after each GC.
-var nonceBufferPool = sync.Pool{ //nolint:gochecknoglobals
+var nonceBufferPool = sync.Pool{
 	New: func() any {
 		nonce := make([]byte, aeadNonceLength)
 
@@ -73,7 +74,7 @@ func (a *aeadProtection) Seal(record cryptosuite.Record, plaintext []byte) ([]by
 		return nil, err
 	}
 
-	noncePtr := nonceBufferPool.Get().(*[]byte) //nolint:forcetypeassert
+	noncePtr := nonceBufferPool.Get().(*[]byte) //nolint:forcetypeassert // nonceBufferPool only stores *[]byte buffers.
 	nonce := *noncePtr
 	defer nonceBufferPool.Put(noncePtr)
 
@@ -96,7 +97,7 @@ func (a *aeadProtection) Open(record cryptosuite.Record, protected []byte) ([]by
 		return nil, cryptosuite.ErrAuthenticationFailed
 	}
 
-	noncePtr := nonceBufferPool.Get().(*[]byte) //nolint:forcetypeassert
+	noncePtr := nonceBufferPool.Get().(*[]byte) //nolint:forcetypeassert // nonceBufferPool only stores *[]byte buffers.
 	nonce := *noncePtr
 	defer nonceBufferPool.Put(noncePtr)
 
@@ -195,7 +196,7 @@ func (c *cbcProtection) Seal(record cryptosuite.Record, plaintext []byte) ([]byt
 
 	padding := make([]byte, blockSize-len(payload)%blockSize)
 	for i := range padding {
-		padding[i] = byte(len(padding) - 1) //nolint:gosec
+		padding[i] = byte(len(padding) - 1) //nolint:gosec // CBC padding length is bounded to [1, blockSize] <= 255.
 	}
 	payload = append(payload, padding...)
 
@@ -344,12 +345,12 @@ func examinePadding(payload []byte) (toRemove int, good byte) {
 	}
 
 	paddingLen := payload[len(payload)-1]
-	t := uint(len(payload)-1) - uint(paddingLen) //nolint:gosec
-	good = byte(int32(^t) >> 31)                 //nolint:gosec
+	t := uint(len(payload)-1) - uint(paddingLen)
+	good = byte(int32(^t) >> 31) //nolint:gosec // Intentional constant-time sign-extension bitmask.
 
 	for i := range min(256, len(payload)) {
 		t = uint(paddingLen) - uint(i)
-		mask := byte(int32(^t) >> 31) //nolint:gosec
+		mask := byte(int32(^t) >> 31) //nolint:gosec // Intentional constant-time sign-extension bitmask.
 		b := payload[len(payload)-1-i]
 		good &^= mask&paddingLen ^ mask&b
 	}
@@ -357,7 +358,7 @@ func examinePadding(payload []byte) (toRemove int, good byte) {
 	good &= good << 4
 	good &= good << 2
 	good &= good << 1
-	good = uint8(int8(good) >> 7) //nolint:gosec
+	good = uint8(int8(good) >> 7) //nolint:gosec // Intentional constant-time sign-extension bitmask.
 	paddingLen &= good
 
 	return int(paddingLen) + 1, good

@@ -14,6 +14,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/pion/logging"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	"github.com/pion/dtls/v4/internal/ciphersuite"
 	dtlsconfig "github.com/pion/dtls/v4/internal/config"
 	"github.com/pion/dtls/v4/internal/ech"
@@ -34,9 +38,6 @@ import (
 	extension13 "github.com/pion/dtls/v4/pkg/protocol/extension/dtls13"
 	"github.com/pion/dtls/v4/pkg/protocol/handshake"
 	handshake13 "github.com/pion/dtls/v4/pkg/protocol/handshake/dtls13"
-	"github.com/pion/logging"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 func testTrafficProtectionInitialized(state *dtlsstate.State13, epoch uint64) bool {
@@ -49,7 +50,7 @@ func testTrafficProtectionInitialized(state *dtlsstate.State13, epoch uint64) bo
 	return hasWrite && write.Protection != nil && hasRead && read.Protection != nil
 }
 
-var testCurves13 = []elliptic.Curve{elliptic.X25519, elliptic.P256, elliptic.P384} //nolint:gochecknoglobals
+var testCurves13 = []elliptic.Curve{elliptic.X25519, elliptic.P256, elliptic.P384}
 
 func (s *fsm13) flightContext() *handshakeContext {
 	return &s.handshakeContext
@@ -240,7 +241,7 @@ func TestHandshakeFSMWaitCancellationResetsRetransmitInterval(t *testing.T) {
 	state, err := handleWaitCancellation(&interval, cfg, errExpected)
 
 	assert.Equal(t, StateErrored, state)
-	assert.ErrorIs(t, err, errExpected)
+	require.ErrorIs(t, err, errExpected)
 	assert.Equal(t, cfg.InitialRetransmitInterval, interval)
 }
 
@@ -265,12 +266,12 @@ func TestHandshakeFSM13SendACKUsesCurrentEpoch(t *testing.T) {
 	state := newTestState13(t, true)
 	state.SetLocalEpoch(epoch)
 	conn := &flightTestConn{}
-	fsm := &fsm13{handshakeContext: handshakeContext{state: state}}
+	fsm := &fsm13{state: state}
 	records := []protocol.RecordNumber{{Epoch: epoch - 1, SequenceNumber: 7}}
 
 	require.NoError(t, sendACK(context.Background(), conn, fsm.state.LocalEpoch(), records))
 	require.Len(t, conn.writtenPackets, 1)
-	assert.True(t, conn.writtenPackets[0].Protection == dtlsflight.ProtectionCiphertext)
+	assert.Equal(t, dtlsflight.ProtectionCiphertext, conn.writtenPackets[0].Protection)
 	assert.Equal(t, epoch, conn.writtenPackets[0].Epoch)
 	ack, ok := conn.writtenPackets[0].Content.(*protocol.ACK)
 	require.True(t, ok)
@@ -279,7 +280,7 @@ func TestHandshakeFSM13SendACKUsesCurrentEpoch(t *testing.T) {
 
 func TestHandshakeFSM13DoesNotSendEmptyACK(t *testing.T) {
 	conn := &flightTestConn{}
-	fsm := &fsm13{handshakeContext: handshakeContext{state: newTestState13(t, false)}}
+	fsm := &fsm13{state: newTestState13(t, false)}
 
 	require.NoError(t, sendACK(context.Background(), conn, fsm.state.LocalEpoch(), nil))
 	assert.Empty(t, conn.writtenPackets)
@@ -486,7 +487,7 @@ func TestCommitPreparedFlightsInitializesProtectionBeforeProtectedPackets(t *tes
 	require.Len(t, fsm.flights, 5)
 	for _, pkt := range fsm.flights[1:] {
 		assert.Equal(t, dtlsflight13.EpochHandshake, pkt.Epoch)
-		assert.True(t, pkt.Protection == dtlsflight.ProtectionCiphertext)
+		assert.Equal(t, dtlsflight.ProtectionCiphertext, pkt.Protection)
 	}
 
 	serverHelloCanonical := canonicalPacketHandshake13(t, fsm.flights[0])
@@ -498,10 +499,10 @@ func TestCommitPreparedFlightsInitializesProtectionBeforeProtectedPackets(t *tes
 	require.NoError(t, err)
 	clientVerifyInput, err := CertificateVerifyInputFromTranscript(true, certificateVerifyTranscript)
 	require.NoError(t, err)
-	certificateVerifyHandshake := fsm.flights[3].Content.(*handshake.Handshake)                   //nolint:forcetypeassert
-	certificateVerify := certificateVerifyHandshake.Message.(*handshake.MessageCertificateVerify) //nolint:forcetypeassert
+	certificateVerifyHandshake := fsm.flights[3].Content.(*handshake.Handshake)
+	certificateVerify := certificateVerifyHandshake.Message.(*handshake.MessageCertificateVerify)
 	require.NoError(t, dtlscrypto.VerifyCertificateVerify(serverVerifyInput, certificateVerify.HashAlgorithm, certificateVerify.SignatureAlgorithm, certificateVerify.Signature, cfg.LocalCertificates[0].Certificate, protocol.Version1_3))
-	assert.Error(t, dtlscrypto.VerifyCertificateVerify(clientVerifyInput, certificateVerify.HashAlgorithm, certificateVerify.SignatureAlgorithm, certificateVerify.Signature, cfg.LocalCertificates[0].Certificate, protocol.Version1_3))
+	require.Error(t, dtlscrypto.VerifyCertificateVerify(clientVerifyInput, certificateVerify.HashAlgorithm, certificateVerify.SignatureAlgorithm, certificateVerify.Signature, cfg.LocalCertificates[0].Certificate, protocol.Version1_3))
 
 	finishedHandshake, ok := fsm.flights[4].Content.(*handshake.Handshake)
 	require.True(t, ok)
@@ -554,10 +555,10 @@ func TestHandshakeFSM13SendsFlight4ProtectedRecords(t *testing.T) {
 	assert.Equal(t, StateWaiting, nextState)
 	require.Len(t, conn.writtenPackets, 5)
 
-	assert.False(t, conn.writtenPackets[0].Protection == dtlsflight.ProtectionCiphertext)
+	assert.NotEqual(t, dtlsflight.ProtectionCiphertext, conn.writtenPackets[0].Protection)
 	assert.Equal(t, dtlsflight13.EpochInitial, conn.writtenPackets[0].Epoch)
 	for _, pkt := range conn.writtenPackets[1:] {
-		assert.True(t, pkt.Protection == dtlsflight.ProtectionCiphertext)
+		assert.Equal(t, dtlsflight.ProtectionCiphertext, pkt.Protection)
 		assert.Equal(t, dtlsflight13.EpochHandshake, pkt.Epoch)
 	}
 	assert.True(t, testTrafficProtectionInitialized(fixture.serverState, dtlsflight13.EpochHandshake))
@@ -908,7 +909,7 @@ func TestHandshakeFSM13ClientFlight5GeneratesFinished(t *testing.T) {
 	require.Len(t, fsm.flights, 1)
 
 	pkt := fsm.flights[0]
-	assert.True(t, pkt.Protection == dtlsflight.ProtectionCiphertext)
+	assert.Equal(t, dtlsflight.ProtectionCiphertext, pkt.Protection)
 	assert.Equal(t, dtlsflight13.EpochHandshake, pkt.Epoch)
 
 	finishedHandshake, ok := pkt.Content.(*handshake.Handshake)
@@ -964,7 +965,7 @@ func TestHandshakeFSM13ClientFlight5HandlesPreviousFlightRetransmit(t *testing.T
 			assert.Equal(t, dtlsflight13.Flight5, fsm.currentFlight)
 			require.Len(t, conn.writtenPackets, 1)
 			ackPacket := conn.writtenPackets[0]
-			assert.True(t, ackPacket.Protection == dtlsflight.ProtectionCiphertext)
+			assert.Equal(t, dtlsflight.ProtectionCiphertext, ackPacket.Protection)
 			assert.Equal(t, dtlsflight13.EpochHandshake, ackPacket.Epoch)
 			ack, ok := ackPacket.Content.(*protocol.ACK)
 			require.True(t, ok)
@@ -1039,7 +1040,7 @@ func TestHandshakeFSM13ClientFlight5WithCertificate(t *testing.T) {
 		handshake.TypeFinished,
 	}
 	for i, pkt := range fsm.flights {
-		assert.True(t, pkt.Protection == dtlsflight.ProtectionCiphertext)
+		assert.Equal(t, dtlsflight.ProtectionCiphertext, pkt.Protection)
 		assert.Equal(t, dtlsflight13.EpochHandshake, pkt.Epoch)
 
 		hs, ok := pkt.Content.(*handshake.Handshake)
@@ -1048,8 +1049,8 @@ func TestHandshakeFSM13ClientFlight5WithCertificate(t *testing.T) {
 		assert.Equal(t, uint16(i+1), hs.Header.MessageSequence)
 	}
 
-	certificateHandshake := fsm.flights[0].Content.(*handshake.Handshake)         //nolint:forcetypeassert
-	certificate := certificateHandshake.Message.(*handshake13.MessageCertificate) //nolint:forcetypeassert
+	certificateHandshake := fsm.flights[0].Content.(*handshake.Handshake)
+	certificate := certificateHandshake.Message.(*handshake13.MessageCertificate)
 	assert.Equal(t, []byte{0x01, 0x02, 0x03}, certificate.CertificateRequestContext)
 	require.Len(t, certificate.CertificateList, len(clientCertificate.Certificate))
 	for i, entry := range certificate.CertificateList {
@@ -1062,8 +1063,8 @@ func TestHandshakeFSM13ClientFlight5WithCertificate(t *testing.T) {
 	certificateVerifyInput, err := CertificateVerifyInputFromTranscript(true, expectedTranscript)
 	require.NoError(t, err)
 
-	certificateVerifyHandshake := fsm.flights[1].Content.(*handshake.Handshake)                   //nolint:forcetypeassert
-	certificateVerify := certificateVerifyHandshake.Message.(*handshake.MessageCertificateVerify) //nolint:forcetypeassert
+	certificateVerifyHandshake := fsm.flights[1].Content.(*handshake.Handshake)
+	certificateVerify := certificateVerifyHandshake.Message.(*handshake.MessageCertificateVerify)
 	require.NotEmpty(t, certificateVerify.Signature)
 	require.NoError(t, dtlscrypto.VerifyCertificateVerify(certificateVerifyInput, certificateVerify.HashAlgorithm, certificateVerify.SignatureAlgorithm, certificateVerify.Signature, clientCertificate.Certificate, protocol.Version1_3))
 
@@ -1073,8 +1074,8 @@ func TestHandshakeFSM13ClientFlight5WithCertificate(t *testing.T) {
 	expectedVerifyData, err := FinishedVerifyDataFromTranscript(fixture.clientState.CipherSuite.HashFunc(), baseKey, expectedTranscript)
 	require.NoError(t, err)
 
-	finishedHandshake := fsm.flights[2].Content.(*handshake.Handshake) //nolint:forcetypeassert
-	finished := finishedHandshake.Message.(*handshake.MessageFinished) //nolint:forcetypeassert
+	finishedHandshake := fsm.flights[2].Content.(*handshake.Handshake)
+	finished := finishedHandshake.Message.(*handshake.MessageFinished)
 	assert.Equal(t, expectedVerifyData, finished.VerifyData)
 
 	require.NoError(t, AppendOutboundHandshakeFlight(expectedTranscript, true, fixture.clientState.CipherSuite, fsm.flights[2:]))
@@ -1133,8 +1134,8 @@ func TestHandshakeFSM13ClientFlight5WithoutClientCertificate(t *testing.T) {
 			}
 
 			if test.expectedTypes[0] == handshake.TypeCertificate {
-				hs := fsm.flights[0].Content.(*handshake.Handshake)         //nolint:forcetypeassert
-				certificate := hs.Message.(*handshake13.MessageCertificate) //nolint:forcetypeassert
+				hs := fsm.flights[0].Content.(*handshake.Handshake)
+				certificate := hs.Message.(*handshake13.MessageCertificate)
 				assert.Empty(t, certificate.CertificateRequestContext)
 				assert.Empty(t, certificate.CertificateList)
 				assert.Equal(t, []transcriptMessage{{ID: transcriptMessageID{sender: transcriptSenderClient, Seq: 1}, Type: handshake.TypeCertificate}, {ID: transcriptMessageID{sender: transcriptSenderClient, Seq: 2}, Type: handshake.TypeFinished}}, fsm.transcript.order[7:])
@@ -1144,8 +1145,8 @@ func TestHandshakeFSM13ClientFlight5WithoutClientCertificate(t *testing.T) {
 				require.NoError(t, err)
 				expectedVerifyData, err := FinishedVerifyDataFromTranscript(fsm.state.CipherSuite.HashFunc(), baseKey, transcriptThroughServerFinished)
 				require.NoError(t, err)
-				finishedHandshake := fsm.flights[1].Content.(*handshake.Handshake) //nolint:forcetypeassert
-				finished := finishedHandshake.Message.(*handshake.MessageFinished) //nolint:forcetypeassert
+				finishedHandshake := fsm.flights[1].Content.(*handshake.Handshake)
+				finished := finishedHandshake.Message.(*handshake.MessageFinished)
 				assert.Equal(t, expectedVerifyData, finished.VerifyData)
 			}
 		})
@@ -1190,7 +1191,7 @@ func TestHandshakeFSM13ServerRejectsTamperedClientFinished(t *testing.T) {
 	require.Equal(t, StateSending, nextState)
 	require.Len(t, clientFSM.flights, 1)
 
-	finishedHandshake := clientFSM.flights[0].Content.(*handshake.Handshake) //nolint:forcetypeassert
+	finishedHandshake := clientFSM.flights[0].Content.(*handshake.Handshake)
 	rawFinished, err := finishedHandshake.Marshal()
 	require.NoError(t, err)
 	rawFinished[len(rawFinished)-1] ^= 0xff
@@ -1209,7 +1210,7 @@ func TestHandshakeFSM13ServerRejectsTamperedClientFinished(t *testing.T) {
 	)
 	require.NoError(t, err)
 	conn := &postHandshakeAlertConn{
-		flightTestConn: flightTestConn{recvHandshake: make(chan RecvHandshakeState, 1)},
+		recvHandshake: make(chan RecvHandshakeState, 1),
 	}
 	recvState := RecvHandshakeState{Done: make(chan struct{})}
 	conn.recvHandshake <- recvState
@@ -1407,8 +1408,8 @@ func addCertificateRequestToServerFlight13(t *testing.T, fixture noHRRFlight13Fi
 		setFlight13HandshakeSequence(t, pkt, uint16(i))
 	}
 
-	certificateVerifyHandshake := fixture.serverFlight4[4].Content.(*handshake.Handshake)         //nolint:forcetypeassert
-	certificateVerify := certificateVerifyHandshake.Message.(*handshake.MessageCertificateVerify) //nolint:forcetypeassert
+	certificateVerifyHandshake := fixture.serverFlight4[4].Content.(*handshake.Handshake)
+	certificateVerify := certificateVerifyHandshake.Message.(*handshake.MessageCertificateVerify)
 	signer, ok := fixture.cfg.LocalCertificates[0].PrivateKey.(crypto.Signer)
 	require.True(t, ok)
 	certificateVerify.Signature = nil
@@ -1422,8 +1423,8 @@ func addCertificateRequestToServerFlight13(t *testing.T, fixture noHRRFlight13Fi
 	certificateVerify.Signature, err = dtlscrypto.GenerateCertificateVerify(verifyInput, signer, certificateVerify.HashAlgorithm, certificateVerify.SignatureAlgorithm)
 	require.NoError(t, err)
 
-	finishedHandshake := fixture.serverFlight4[5].Content.(*handshake.Handshake) //nolint:forcetypeassert
-	finished := finishedHandshake.Message.(*handshake.MessageFinished)           //nolint:forcetypeassert
+	finishedHandshake := fixture.serverFlight4[5].Content.(*handshake.Handshake)
+	finished := finishedHandshake.Message.(*handshake.MessageFinished)
 	finished.VerifyData = nil
 
 	serverTranscript, err := fixture.transcript.clone()
@@ -1861,7 +1862,7 @@ func TestCookieResponsesBackoff(t *testing.T) {
 		fsm := &fsm12{state: &state, cache: cache, cfg: cfg, currentFlight: dtlsflight12.Flight1, retransmitInterval: cfg.InitialRetransmitInterval}
 		conn := &flightTestConn{recvHandshake: make(chan RecvHandshakeState, 1)}
 		for sequence, cookie := range []byte{1, 1, 2, 3} {
-			seq := uint16(sequence) //nolint:gosec // Small test sequence.
+			seq := uint16(sequence)
 			raw, err := (&handshake.Handshake{
 				Header: handshake.Header{MessageSequence: seq},
 				Message: &handshake.MessageHelloVerifyRequest{
@@ -1897,9 +1898,10 @@ func TestCookieResponsesBackoff(t *testing.T) {
 				}
 				assert.Equal(t, interval, fsm.retransmitInterval)
 			}
-			if sequence == 0 {
+			switch sequence {
+			case 0:
 				fsm.retransmitInterval = 5 * time.Millisecond
-			} else if sequence == 2 {
+			case 2:
 				fsm.retransmitInterval = time.Hour
 			}
 		}

@@ -22,7 +22,7 @@ server's Certificate message).
 
 https://tools.ietf.org/html/rfc5246#section-7.4.4
 */
-type MessageCertificateRequest struct {
+type MessageCertificateRequest struct { //nolint:recvcheck // Value receivers preserve exported interface satisfaction alongside pointer Unmarshal.
 	CertificateTypes            []clientcertificate.Type
 	SignatureHashAlgorithms     []signaturehash.Algorithm
 	CertificateAuthoritiesNames [][]byte
@@ -81,7 +81,6 @@ func (m *MessageCertificateRequest) MarshalTo(out []byte) (int, error) {
 		return 0, dtlserrors.ErrBufferTooSmall
 	}
 
-	//nolint:gosec // G115: certificate types count is validated to be <= 255 above.
 	offset := 0
 	out[offset] = byte(len(m.CertificateTypes)) //nolint:gosec // G115
 	offset += 1

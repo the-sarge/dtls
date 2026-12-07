@@ -8,9 +8,10 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/pion/dtls/v4/pkg/protocol"
 	"github.com/pion/dtls/v4/pkg/protocol/recordlayer"
-	"github.com/stretchr/testify/require"
 )
 
 func TestFixedRecordCodec(t *testing.T) {

@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestHandshakeMessageCertificate(t *testing.T) {
@@ -40,12 +41,12 @@ func TestHandshakeMessageCertificate(t *testing.T) {
 	}
 
 	certMessage := &MessageCertificate{}
-	assert.NoError(t, certMessage.Unmarshal(rawCertificate))
+	require.NoError(t, certMessage.Unmarshal(rawCertificate))
 	assert.Len(t, certMessage.Certificate, 1)
 	assert.Equal(t, rawCertificate[6:], certMessage.Certificate[0])
 
 	_, err := x509.ParseCertificate(certMessage.Certificate[0])
-	assert.NoError(t, err)
+	require.NoError(t, err)
 
 	raw, err := certMessage.Marshal()
 	assert.Equal(t, rawCertificate, raw)
@@ -62,6 +63,6 @@ func TestEmptyHandshakeMessageCertificate(t *testing.T) {
 	}
 
 	c := &MessageCertificate{}
-	assert.NoError(t, c.Unmarshal(rawCertificate))
+	require.NoError(t, c.Unmarshal(rawCertificate))
 	assert.Equal(t, expectedCertificate, c)
 }

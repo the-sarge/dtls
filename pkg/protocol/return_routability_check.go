@@ -21,7 +21,7 @@ const (
 const ReturnRoutabilityCheckCookieLength = 8
 
 // ReturnRoutabilityCheck carries an RRC path validation message.
-type ReturnRoutabilityCheck struct {
+type ReturnRoutabilityCheck struct { //nolint:recvcheck // Value receivers preserve exported interface satisfaction alongside pointer Unmarshal.
 	MessageType ReturnRoutabilityCheckMessageType
 	Cookie      [ReturnRoutabilityCheckCookieLength]byte
 }

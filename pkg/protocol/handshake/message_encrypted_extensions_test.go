@@ -7,11 +7,12 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	dtlserrors "github.com/pion/dtls/v4/internal/errors"
 	"github.com/pion/dtls/v4/pkg/protocol/alert"
 	"github.com/pion/dtls/v4/pkg/protocol/extension"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 var errMarshalEncryptedExtensionsTest = errors.New("marshal encrypted extensions test")
@@ -74,7 +75,7 @@ func TestMessageEncryptedExtensionsMarshal(t *testing.T) {
 		assert.Zero(t, ext.marshalCalls, "MarshalSize must not serialize extensions")
 
 		raw, err := message.Marshal()
-		assert.ErrorIs(t, err, errMarshalEncryptedExtensionsTest)
+		require.ErrorIs(t, err, errMarshalEncryptedExtensionsTest)
 		assert.Empty(t, raw)
 		assert.Equal(t, 1, ext.marshalCalls)
 	})
@@ -140,7 +141,7 @@ func TestMessageEncryptedExtensionsUnmarshal(t *testing.T) {
 		msg := &MessageEncryptedExtensions{Extensions: previouslyParsedExts}
 
 		err := msg.Unmarshal([]byte{0x00})
-		assert.ErrorIs(t, err, dtlserrors.ErrBufferTooSmall)
+		require.ErrorIs(t, err, dtlserrors.ErrBufferTooSmall)
 		assert.Equal(t, previouslyParsedExts, msg.Extensions)
 	})
 
@@ -151,7 +152,7 @@ func TestMessageEncryptedExtensionsUnmarshal(t *testing.T) {
 		msg := &MessageEncryptedExtensions{Extensions: previouslyParsedExts}
 
 		err := msg.Unmarshal([]byte{0x00, 0x01})
-		assert.ErrorIs(t, err, dtlserrors.ErrLengthMismatch)
+		require.ErrorIs(t, err, dtlserrors.ErrLengthMismatch)
 		assert.Equal(t, previouslyParsedExts, msg.Extensions)
 	})
 
@@ -167,7 +168,7 @@ func TestMessageEncryptedExtensionsUnmarshal(t *testing.T) {
 			0x00, 0x02, // ALPN extension length
 			0x00, 0x00, // empty ALPN protocol name list
 		})
-		assert.ErrorIs(t, err, extension.ErrALPNInvalidFormat)
+		require.ErrorIs(t, err, extension.ErrALPNInvalidFormat)
 		assert.Equal(t, previouslyParsedExts, msg.Extensions)
 	})
 
@@ -178,7 +179,7 @@ func TestMessageEncryptedExtensionsUnmarshal(t *testing.T) {
 			0x00, 0x17,
 			0x00, 0x00,
 		})
-		assert.ErrorIs(t, err, dtlserrors.ErrExtensionNotAllowed)
+		require.ErrorIs(t, err, dtlserrors.ErrExtensionNotAllowed)
 		var got *alert.Alert
 		require.ErrorAs(t, err, &got)
 		assert.Equal(t, alert.IllegalParameter, got.Description)

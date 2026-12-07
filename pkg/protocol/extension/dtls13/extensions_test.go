@@ -6,12 +6,13 @@ package dtls13
 import (
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	dtlserrors "github.com/pion/dtls/v4/internal/errors"
 	"github.com/pion/dtls/v4/pkg/crypto/elliptic"
 	"github.com/pion/dtls/v4/pkg/protocol"
 	"github.com/pion/dtls/v4/pkg/protocol/extension"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 func TestExtensionPayloadRoundTrips(t *testing.T) {
@@ -59,15 +60,15 @@ func TestExtensionPayloadRoundTrips(t *testing.T) {
 func TestContextSpecificFormsRejectOtherPayloads(t *testing.T) {
 	clientVersions, err := (OfferedVersions{Versions: []protocol.Version{protocol.Version1_3}}).MarshalData()
 	require.NoError(t, err)
-	assert.ErrorIs(t, (&SelectedVersion{}).UnmarshalData(clientVersions), dtlserrors.ErrInvalidSupportedVersionsFormat)
+	require.ErrorIs(t, (&SelectedVersion{}).UnmarshalData(clientVersions), dtlserrors.ErrInvalidSupportedVersionsFormat)
 
 	serverShare, err := (ServerKeyShare{Share: KeyShareEntry{Group: elliptic.X25519, KeyExchange: []byte{1}}}).MarshalData()
 	require.NoError(t, err)
-	assert.ErrorIs(t, (&RetryKeyShare{}).UnmarshalData(serverShare), dtlserrors.ErrInvalidKeyShareFormat)
+	require.ErrorIs(t, (&RetryKeyShare{}).UnmarshalData(serverShare), dtlserrors.ErrInvalidKeyShareFormat)
 
 	selectedPSK, err := (SelectedPSK{Identity: 0}).MarshalData()
 	require.NoError(t, err)
-	assert.ErrorIs(t, (&OfferedPSKs{}).UnmarshalData(selectedPSK), dtlserrors.ErrPreSharedKeyFormat)
+	require.ErrorIs(t, (&OfferedPSKs{}).UnmarshalData(selectedPSK), dtlserrors.ErrPreSharedKeyFormat)
 
 	maxEarlyData, err := (MaxEarlyData{Size: 1}).MarshalData()
 	require.NoError(t, err)
@@ -82,8 +83,8 @@ func TestKeyShareDuplicateGroup(t *testing.T) {
 func TestExtensionPayloadValidation(t *testing.T) {
 	t.Run("supported versions", func(t *testing.T) {
 		_, err := (OfferedVersions{}).MarshalData()
-		assert.ErrorIs(t, err, dtlserrors.ErrInvalidSupportedVersionsFormat)
-		assert.ErrorIs(t, (&OfferedVersions{}).UnmarshalData([]byte{3, 0xfe, 0xfc, 0xfe}), dtlserrors.ErrInvalidSupportedVersionsFormat)
+		require.ErrorIs(t, err, dtlserrors.ErrInvalidSupportedVersionsFormat)
+		require.ErrorIs(t, (&OfferedVersions{}).UnmarshalData([]byte{3, 0xfe, 0xfc, 0xfe}), dtlserrors.ErrInvalidSupportedVersionsFormat)
 		assert.ErrorIs(t, (&SelectedVersion{}).UnmarshalData([]byte{0xfe}),
 			dtlserrors.ErrInvalidSupportedVersionsFormat)
 	})
@@ -93,17 +94,17 @@ func TestExtensionPayloadValidation(t *testing.T) {
 		binder := make(PSKBinder, minPSKBinderSize)
 
 		_, err := (OfferedPSKs{Identities: []PSKIdentity{identity}}).MarshalData()
-		assert.ErrorIs(t, err, dtlserrors.ErrPreSharedKeyFormat)
+		require.ErrorIs(t, err, dtlserrors.ErrPreSharedKeyFormat)
 		_, err = (OfferedPSKs{Identities: []PSKIdentity{identity}, Binders: []PSKBinder{binder[:minPSKBinderSize-1]}}).MarshalData()
-		assert.ErrorIs(t, err, dtlserrors.ErrPreSharedKeyFormat)
+		require.ErrorIs(t, err, dtlserrors.ErrPreSharedKeyFormat)
 		assert.ErrorIs(t, (&OfferedPSKs{}).UnmarshalData([]byte{0, 6, 0, 0, 0, 0, 0, 0, 0, 0}), dtlserrors.ErrPreSharedKeyFormat)
 	})
 
 	t.Run("oid filters", func(t *testing.T) {
 		_, err := (OIDFilters{Filters: []OIDFilter{{}}}).MarshalData()
-		assert.ErrorIs(t, err, dtlserrors.ErrEmptyOIDFilter)
+		require.ErrorIs(t, err, dtlserrors.ErrEmptyOIDFilter)
 		_, err = (OIDFilters{Filters: []OIDFilter{{OID: []byte{1}}, {OID: []byte{1}}}}).MarshalData()
-		assert.ErrorIs(t, err, dtlserrors.ErrDuplicateOID)
+		require.ErrorIs(t, err, dtlserrors.ErrDuplicateOID)
 		assert.ErrorIs(t, (&OIDFilters{}).UnmarshalData([]byte{0, 8, 1, 1, 0, 0, 1, 1, 0, 0}),
 			dtlserrors.ErrDuplicateOID)
 	})

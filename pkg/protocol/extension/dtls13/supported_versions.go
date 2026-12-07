@@ -11,7 +11,7 @@ import (
 )
 
 // OfferedVersions is the ClientHello supported_versions payload.
-type OfferedVersions struct {
+type OfferedVersions struct { //nolint:recvcheck // Value receivers preserve exported interface satisfaction alongside pointer Unmarshal.
 	Versions []protocol.Version
 }
 
@@ -29,7 +29,7 @@ func (o OfferedVersions) MarshalData() ([]byte, error) {
 	}
 
 	out := make([]byte, 1, 1+length)
-	out[0] = byte(length) //nolint:gosec // length is bounded above.
+	out[0] = byte(length)
 	for _, version := range o.Versions {
 		out = append(out, version.Major(), version.Minor())
 	}
@@ -53,7 +53,7 @@ func (o *OfferedVersions) UnmarshalData(data []byte) error {
 
 // SelectedVersion is the ServerHello and HelloRetryRequest
 // supported_versions payload.
-type SelectedVersion struct {
+type SelectedVersion struct { //nolint:recvcheck // Value receivers preserve exported interface satisfaction alongside pointer Unmarshal.
 	Version protocol.Version
 }
 

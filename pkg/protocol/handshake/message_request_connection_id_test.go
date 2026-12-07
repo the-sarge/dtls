@@ -28,7 +28,7 @@ func TestMessageRequestConnectionIDUnmarshalErrors(t *testing.T) {
 
 	for _, raw := range [][]byte{nil, {0x01, 0x02}} {
 		err := message.Unmarshal(raw)
-		assert.Error(t, err)
+		require.Error(t, err)
 		assert.Equal(t, uint8(42), message.NumCIDs)
 	}
 }

@@ -21,7 +21,7 @@ import (
 // failure alert.
 //
 // https://tools.ietf.org/html/rfc5246#section-7.4.1.3
-type MessageServerHello struct {
+type MessageServerHello struct { //nolint:recvcheck // Value receivers preserve exported interface satisfaction alongside pointer Unmarshal.
 	Version protocol.Version
 	Random  Random
 

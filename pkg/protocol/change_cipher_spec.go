@@ -10,7 +10,7 @@ import dtlserrors "github.com/pion/dtls/v4/internal/errors"
 // which is encrypted and compressed under the current (not the pending)
 // connection state.  The message consists of a single byte of value 1.
 // https://tools.ietf.org/html/rfc5246#section-7.1
-type ChangeCipherSpec struct{}
+type ChangeCipherSpec struct{} //nolint:recvcheck // Value receivers preserve exported interface satisfaction alongside pointer Unmarshal.
 
 // ContentType returns the ContentType of this content.
 func (c ChangeCipherSpec) ContentType() ContentType {

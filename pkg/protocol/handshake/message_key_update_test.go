@@ -6,9 +6,10 @@ package handshake
 import (
 	"testing"
 
-	dtlserrors "github.com/pion/dtls/v4/internal/errors"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	dtlserrors "github.com/pion/dtls/v4/internal/errors"
 )
 
 func TestMessageKeyUpdate(t *testing.T) {
@@ -28,13 +29,13 @@ func TestMessageKeyUpdate(t *testing.T) {
 
 func TestMessageKeyUpdateErrors(t *testing.T) {
 	raw, err := (&MessageKeyUpdate{RequestUpdate: 2}).Marshal()
-	assert.ErrorIs(t, err, dtlserrors.ErrInvalidKeyUpdate)
+	require.ErrorIs(t, err, dtlserrors.ErrInvalidKeyUpdate)
 	assert.Nil(t, raw)
 
 	message := &MessageKeyUpdate{RequestUpdate: KeyUpdateRequested}
 	for _, raw := range [][]byte{nil, {0x00, 0x00}, {0x02}} {
 		err = message.Unmarshal(raw)
-		assert.Error(t, err)
+		require.Error(t, err)
 		assert.Equal(t, KeyUpdateRequested, message.RequestUpdate)
 	}
 }

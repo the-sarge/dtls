@@ -12,7 +12,7 @@ import (
 )
 
 // CertificateAuthorities is the certificate_authorities payload.
-type CertificateAuthorities struct {
+type CertificateAuthorities struct { //nolint:recvcheck // Value receivers preserve exported interface satisfaction alongside pointer Unmarshal.
 	Authorities [][]byte
 }
 

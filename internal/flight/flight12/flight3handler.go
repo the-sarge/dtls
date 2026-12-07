@@ -65,7 +65,7 @@ func parseServerHelloFlight(ctx context.Context, conn dtlsflight.Conn, state *dt
 	serverHelloMsg, hasServerHello := serverResponse.(*handshake.MessageServerHello)
 	var decision *negotiation.ConnectionID
 	var srtpDecision negotiation.SRTPDecision
-	if hasServerHello { //nolint:nestif
+	if hasServerHello {
 		offer := state.LocalClientHelloSnapshots.Current()
 		if validationAlert, validationErr := validateServerHello12Version(serverHelloMsg, cfg, offer); validationErr != nil {
 			return 0, validationAlert, validationErr
@@ -178,7 +178,7 @@ func validateServerHello12Version(serverHelloMsg *handshake.MessageServerHello, 
 		return &alert.Alert{Level: alert.Fatal, Description: alert.UnsupportedExtension}, validationErr
 	}
 
-	return nil, nil //nolint:nilnil
+	return nil, nil //nolint:nilnil // No alert and no error signals normal flight progression.
 }
 
 func processServerHello12Extensions(state *dtlsstate.State12, cfg *dtlsconfig.HandshakeConfig, serverHelloMsg *handshake.MessageServerHello, offer negotiation.ClientHelloSnapshot) (*alert.Alert, error) {
@@ -203,7 +203,7 @@ func processServerHello12Extensions(state *dtlsstate.State12, cfg *dtlsconfig.Ha
 		return &alert.Alert{Level: alert.Fatal, Description: alert.InsufficientSecurity}, dtlserrors.ErrClientRequiredButNoServerEMS
 	}
 
-	return nil, nil //nolint:nilnil
+	return nil, nil //nolint:nilnil // No alert and no error signals normal flight progression.
 }
 
 func serverAcceptedSession(state *dtlsstate.State12, serverHelloMsg *handshake.MessageServerHello) bool {
@@ -245,7 +245,7 @@ func resetClientSession(conn dtlsflight.Conn, state *dtlsstate.State12, cfg *dtl
 	state.PeerCertificates = nil
 	state.IdentityHint = nil
 
-	return nil, nil //nolint:nilnil
+	return nil, nil //nolint:nilnil // No alert and no error signals normal flight progression.
 }
 
 func resetConnectionIDsOnFailure(state *dtlsstate.State12, dtlsAlert *alert.Alert, err error) {
@@ -315,7 +315,7 @@ func handleServerKeyExchange(_ dtlsflight.Conn, state *dtlsstate.State12, cfg *d
 		}
 	}
 
-	if cfg.LocalPSKCallback != nil { //nolint:nestif
+	if cfg.LocalPSKCallback != nil {
 		return handlePSKServerKeyExchange(state, cfg, keyExchangeMessage)
 	} else {
 		if state.LocalKeypair, err = elliptic.GenerateKeypair(keyExchangeMessage.NamedCurve); err != nil {
@@ -327,7 +327,7 @@ func handleServerKeyExchange(_ dtlsflight.Conn, state *dtlsstate.State12, cfg *d
 		}
 	}
 
-	return nil, nil //nolint:nilnil
+	return nil, nil //nolint:nilnil // No alert and no error signals normal flight progression.
 }
 
 func handlePSKServerKeyExchange(state *dtlsstate.State12, cfg *dtlsconfig.HandshakeConfig, keyExchangeMessage *handshake.MessageServerKeyExchange) (*alert.Alert, error) {
@@ -353,7 +353,7 @@ func handlePSKServerKeyExchange(state *dtlsstate.State12, cfg *dtlsconfig.Handsh
 		return &alert.Alert{Level: alert.Fatal, Description: alert.InsufficientSecurity}, dtlserrors.ErrInvalidCipherSuite
 	}
 
-	return nil, nil //nolint:nilnil
+	return nil, nil //nolint:nilnil // No alert and no error signals normal flight progression.
 }
 
 func flight3Generate(_ dtlsflight.Conn, state *dtlsstate.State12, _ *dtlsflight.Cache, cfg *dtlsconfig.HandshakeConfig) ([]*dtlsflight.Outbound, *alert.Alert, error) {

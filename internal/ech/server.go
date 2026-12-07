@@ -9,11 +9,12 @@ import (
 	"fmt"
 	"hash"
 
+	"golang.org/x/crypto/cryptobyte"
+
 	"github.com/pion/dtls/v4/pkg/crypto/keyschedule"
 	"github.com/pion/dtls/v4/pkg/protocol/alert"
 	"github.com/pion/dtls/v4/pkg/protocol/extension"
 	extension13 "github.com/pion/dtls/v4/pkg/protocol/extension/dtls13"
-	"golang.org/x/crypto/cryptobyte"
 )
 
 // Key associates a serialized ECHConfig with its HPKE private key.
@@ -143,8 +144,7 @@ func decryptClientHello(outer, aad []byte, offer extension13.ECHClientHello, key
 		}
 		recipient, err := NewRecipient(config, suite, key.PrivateKey, offer.Enc)
 		if err != nil {
-			var fatal *alert.Alert
-			if errors.As(err, &fatal) {
+			if _, ok := errors.AsType[*alert.Alert](err); ok {
 				return ServerContext{}, err
 			}
 

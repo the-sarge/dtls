@@ -10,8 +10,10 @@ import (
 	"strings"
 	"testing"
 
-	dtlserrors "github.com/pion/dtls/v4/internal/errors"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	dtlserrors "github.com/pion/dtls/v4/internal/errors"
 )
 
 // RFC 5869 Appendix A.1 (Test Case 1, SHA-256).
@@ -26,7 +28,7 @@ func TestHKDFExtract_SHA256_VectorA1(t *testing.T) {
 	expected, _ := hex.DecodeString("077709362c2e32df0ddc3f0dc47bba6390b6c73bb50f9c3122ec844ad7c2b3e5")
 
 	actual, err := HkdfExtract(sha256.New, salt, ikm)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.Equal(t, expected, actual)
 }
 
@@ -52,7 +54,7 @@ func TestHKDFExpandLabelValidInputs(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			out, err := HkdfExpandLabel(sha256.New, test.secret, test.label, test.context, test.length)
-			assert.NoError(t, err)
+			require.NoError(t, err)
 			assert.NotNil(t, out)
 		})
 	}
@@ -81,14 +83,14 @@ func TestHKDFLabel_Encoding_Shape_Context_Too_Big(t *testing.T) {
 	invalidContext := bytes.Repeat([]byte{1}, 256)
 
 	_, err := HkdfExpandLabel(sha256.New, secret, validLabel, invalidContext, 32)
-	assert.ErrorIs(t, dtlserrors.ErrKeyScheduleContextTooBig, err)
-	assert.Equal(t, 256, len(invalidContext))
+	require.ErrorIs(t, dtlserrors.ErrKeyScheduleContextTooBig, err)
+	assert.Len(t, invalidContext, 256)
 
 	invalidContext = bytes.NewBufferString(strings.Repeat("a", 256)).Bytes()
 
 	_, err = HkdfExpandLabel(sha256.New, secret, validLabel, invalidContext, 32)
-	assert.ErrorIs(t, dtlserrors.ErrKeyScheduleContextTooBig, err)
-	assert.Equal(t, 256, len(invalidContext))
+	require.ErrorIs(t, dtlserrors.ErrKeyScheduleContextTooBig, err)
+	assert.Len(t, invalidContext, 256)
 }
 
 func TestDeriveSecret(t *testing.T) {
@@ -99,7 +101,7 @@ func TestDeriveSecret(t *testing.T) {
 	transcript.Write(ctx)
 
 	out, err := DeriveSecret(sha256.New, secret, "client in", transcript)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.NotNil(t, out)
 }
 

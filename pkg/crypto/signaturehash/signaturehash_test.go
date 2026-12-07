@@ -13,12 +13,13 @@ import (
 	"crypto/x509"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	dtlserrors "github.com/pion/dtls/v4/internal/errors"
 	"github.com/pion/dtls/v4/pkg/crypto/hash"
 	"github.com/pion/dtls/v4/pkg/crypto/signature"
 	"github.com/pion/dtls/v4/pkg/protocol"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 func TestParseSignatureSchemes(t *testing.T) {
@@ -149,7 +150,7 @@ func TestParseSignatureSchemes(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			output, err := ParseSignatureSchemes(testCase.input, testCase.insecureHashes)
 			if testCase.err != nil {
-				assert.ErrorIs(t, err, testCase.err)
+				require.ErrorIs(t, err, testCase.err)
 			}
 			assert.Equal(t, testCase.expected, output)
 		})
@@ -210,10 +211,10 @@ func TestSelectSignatureScheme_VersionAware(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			result, err := SelectSignatureScheme(tt.schemes, tt.privateKey, tt.version)
 			if tt.expectedError != nil {
-				assert.Error(t, err)
+				require.Error(t, err)
 				assert.ErrorIs(t, err, tt.expectedError)
 			} else {
-				assert.NoError(t, err)
+				require.NoError(t, err)
 				assert.Equal(t, tt.expectedSigAlg, result.Signature)
 			}
 		})
@@ -263,10 +264,10 @@ func TestFromCertificate(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			result, err := FromCertificate(&x509.Certificate{SignatureAlgorithm: tt.sigAlg})
 			if tt.wantErr {
-				assert.Error(t, err)
+				require.Error(t, err)
 				assert.ErrorIs(t, err, dtlserrors.ErrInvalidSignatureAlgorithm)
 			} else {
-				assert.NoError(t, err)
+				require.NoError(t, err)
 				assert.Equal(t, tt.expected, result)
 			}
 		})

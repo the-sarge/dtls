@@ -6,7 +6,7 @@ package extension
 import dtlserrors "github.com/pion/dtls/v4/internal/errors"
 
 // ReturnRoutabilityCheck negotiates the RFC 9853 RRC subprotocol.
-type ReturnRoutabilityCheck struct{}
+type ReturnRoutabilityCheck struct{} //nolint:recvcheck // Value receivers preserve exported interface satisfaction alongside pointer Unmarshal.
 
 // ExtensionType returns the IANA extension type for RRC.
 func (ReturnRoutabilityCheck) ExtensionType() Type { return TypeReturnRoutabilityCheck }

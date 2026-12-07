@@ -14,23 +14,24 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestErrorsTemporary(t *testing.T) {
 	// Allocate a UDP port no one is listening on.
 	addrListen, err := net.ResolveUDPAddr("udp", "localhost:0")
-	assert.NoError(t, err)
+	require.NoError(t, err)
 
 	listener, err := net.ListenUDP("udp", addrListen)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 
 	raddr, ok := listener.LocalAddr().(*net.UDPAddr)
 	assert.True(t, ok)
-	assert.NoError(t, listener.Close())
+	require.NoError(t, listener.Close())
 
 	// Server is not listening.
 	conn, errDial := net.DialUDP("udp", nil, raddr)
-	assert.NoError(t, errDial)
+	require.NoError(t, errDial)
 
 	_, _ = conn.Write([]byte{0x00}) // trigger
 	// Avoid indefinite blocking on platforms that don't surface ICMP errors reliably - Windows :)
@@ -43,12 +44,12 @@ func TestErrorsTemporary(t *testing.T) {
 	}
 
 	var ne net.Error
-	assert.ErrorAs(t, netError(err), &ne)
+	require.ErrorAs(t, netError(err), &ne)
 
 	if ne.Timeout() {
 		t.Skip("timed out waiting for ICMP error; skipping on this platform")
 	}
 
 	assert.False(t, ne.Timeout())
-	assert.True(t, ne.Temporary()) //nolint:staticcheck
+	assert.True(t, ne.Temporary()) //nolint:staticcheck // Verifies deprecated net.Error.Temporary() compatibility.
 }

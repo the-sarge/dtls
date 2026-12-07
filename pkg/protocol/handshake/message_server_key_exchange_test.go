@@ -6,12 +6,14 @@ package handshake
 import (
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	dtlserrors "github.com/pion/dtls/v4/internal/errors"
 	types "github.com/pion/dtls/v4/pkg/crypto/ciphersuite"
 	"github.com/pion/dtls/v4/pkg/crypto/elliptic"
 	"github.com/pion/dtls/v4/pkg/crypto/hash"
 	"github.com/pion/dtls/v4/pkg/crypto/signature"
-	"github.com/stretchr/testify/assert"
 )
 
 func TestHandshakeMessageServerKeyExchange(t *testing.T) {
@@ -19,11 +21,11 @@ func TestHandshakeMessageServerKeyExchange(t *testing.T) {
 		c := &MessageServerKeyExchange{
 			KeyExchangeAlgorithm: types.KeyExchangeAlgorithmEcdhe,
 		}
-		assert.NoError(t, c.Unmarshal(rawServerKeyExchange))
+		require.NoError(t, c.Unmarshal(rawServerKeyExchange))
 		assert.Equal(t, parsedServerKeyExchange, c)
 
 		raw, err := c.Marshal()
-		assert.NoError(t, err)
+		require.NoError(t, err)
 		assert.Equal(t, rawServerKeyExchange, raw)
 	}
 

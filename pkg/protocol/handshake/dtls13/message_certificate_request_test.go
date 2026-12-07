@@ -6,11 +6,12 @@ package dtls13
 import (
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	dtlserrors "github.com/pion/dtls/v4/internal/errors"
 	"github.com/pion/dtls/v4/internal/handshakewire"
 	"github.com/pion/dtls/v4/pkg/protocol/extension"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 func TestHandshakeMessageCertificateRequest(t *testing.T) {
@@ -65,12 +66,12 @@ func TestHandshakeMessageCertificateRequest(t *testing.T) {
 			if testCase.expErr != nil {
 				assert.ErrorIs(t, err, testCase.expErr)
 			} else {
-				assert.NoError(t, err)
+				require.NoError(t, err)
 				assert.Equal(t, testCase.parsedCertificateRequest.CertificateRequestContext, c.CertificateRequestContext)
-				assert.Equal(t, len(testCase.parsedCertificateRequest.Extensions), len(c.Extensions))
+				assert.Len(t, c.Extensions, len(testCase.parsedCertificateRequest.Extensions))
 
 				raw, err := c.Marshal()
-				assert.NoError(t, err)
+				require.NoError(t, err)
 				assert.Equal(t, testCase.rawCertificateRequest, raw)
 			}
 		})
@@ -120,12 +121,12 @@ func TestMessageCertificateRequest_ContextTooLong(t *testing.T) {
 	msg := &MessageCertificateRequest{CertificateRequestContext: tooLongContext, Extensions: []extension.Value{&extension.SignatureAlgorithms{Schemes: []uint16{0x0403}}}}
 
 	raw, err := msg.Marshal()
-	assert.ErrorIs(t, err, dtlserrors.ErrCertificateRequestContextTooLong)
+	require.ErrorIs(t, err, dtlserrors.ErrCertificateRequestContextTooLong)
 	assert.Nil(t, raw)
 
 	out := []byte{0xaa, 0xbb, 0xcc}
 	n, err := msg.MarshalTo(out)
-	assert.ErrorIs(t, err, dtlserrors.ErrCertificateRequestContextTooLong)
+	require.ErrorIs(t, err, dtlserrors.ErrCertificateRequestContextTooLong)
 	assert.Zero(t, n)
 	assert.Equal(t, []byte{0xaa, 0xbb, 0xcc}, out)
 }
@@ -135,7 +136,7 @@ func TestMessageCertificateRequest_MissingSignatureAlgorithms(t *testing.T) {
 	msg := &MessageCertificateRequest{}
 
 	raw, err := msg.Marshal()
-	assert.ErrorIs(t, err, dtlserrors.ErrMissingSignatureAlgorithmsExtension)
+	require.ErrorIs(t, err, dtlserrors.ErrMissingSignatureAlgorithmsExtension)
 	assert.Nil(t, raw)
 }
 
@@ -242,7 +243,7 @@ func marshalUnmarshalMessageCertificateRequestAndVerifyMatch(
 
 	// Verify before/after marshal/unmarshal match
 	assert.Equal(t, in.CertificateRequestContext, out.CertificateRequestContext)
-	assert.EqualValues(t, in.Extensions, out.Extensions)
+	assert.Equal(t, in.Extensions, out.Extensions)
 
 	// Verify has signature algorithms extension present
 	hasSignatureAlgorithms := false

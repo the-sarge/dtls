@@ -8,6 +8,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/pion/logging"
+	"github.com/pion/transport/v5/test"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	"github.com/pion/dtls/v4/internal/ciphersuite"
 	dtlsconfig "github.com/pion/dtls/v4/internal/config"
 	dtlserrors "github.com/pion/dtls/v4/internal/errors"
@@ -17,10 +22,6 @@ import (
 	"github.com/pion/dtls/v4/pkg/protocol/alert"
 	"github.com/pion/dtls/v4/pkg/protocol/extension"
 	"github.com/pion/dtls/v4/pkg/protocol/handshake"
-	"github.com/pion/logging"
-	"github.com/pion/transport/v5/test"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 func TestFlight1RestartAuthenticatesPeer(t *testing.T) {
@@ -90,7 +91,7 @@ func TestFlight1_Process_RejectsInvalidLateServerFlight(t *testing.T) {
 	}
 	cfg.Log = logging.NewDefaultLoggerFactory().NewLogger("dtls")
 	_, _, err := flight1Generate(mockConn, state, cache, cfg)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 
 	serverHello := []byte{
 		0x02, 0x00, 0x00, 0x62, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
@@ -300,12 +301,12 @@ func TestFlight1_Process_RejectsInvalidLateServerFlight(t *testing.T) {
 	cache.Push(serverHelloDone, 0, 5, handshake.TypeServerHelloDone, false)
 
 	_, alt, err := parseForTest(t, Flight1, t.Context(), mockConn, state, cache, cfg)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.Nil(t, alt)
 
 	cache.Push(serverHello, 0, 0, handshake.TypeServerHello, false)
 	cache.Push(certificate1, 0, 1, handshake.TypeCertificate, false)
 	_, alt, err = parseForTest(t, Flight1, t.Context(), mockConn, state, cache, cfg)
-	assert.ErrorIs(t, err, dtlserrors.ErrUnexpectedHandshakeMessage)
+	require.ErrorIs(t, err, dtlserrors.ErrUnexpectedHandshakeMessage)
 	assert.Equal(t, &alert.Alert{Level: alert.Fatal, Description: alert.UnexpectedMessage}, alt)
 }

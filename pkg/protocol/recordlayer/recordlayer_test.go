@@ -7,11 +7,12 @@ import (
 	"encoding/binary"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	dtlserrors "github.com/pion/dtls/v4/internal/errors"
 	"github.com/pion/dtls/v4/internal/recordwire"
 	"github.com/pion/dtls/v4/pkg/protocol"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 func TestUDPDecode(t *testing.T) {
@@ -35,7 +36,7 @@ func TestUDPDecode(t *testing.T) {
 		{Name: "Packet declared invalid length", Data: []byte{0x14, 0xfe, 0xfd, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x12, 0x00, 0xFF, 0x01}, WantError: ErrInvalidPacketLength},
 	} {
 		dtlsPkts, err := UnpackDatagram(test.Data, UnpackDatagramConfig{})
-		assert.ErrorIs(t, err, test.WantError)
+		require.ErrorIs(t, err, test.WantError)
 		assert.Equal(t, test.Want, dtlsPkts, "UDP decode: %s", test.Name)
 	}
 }
@@ -149,7 +150,7 @@ func FuzzRecordLayer_UnpackDatagramCID_RoundTrip(f *testing.F) {
 
 		parts, err := UnpackDatagram(data, UnpackDatagramConfig{CIDLength: cl})
 		require.NoError(t, err)
-		require.Equal(t, 2, len(parts))
+		require.Len(t, parts, 2)
 		require.Equal(t, raw1, parts[0])
 		require.Equal(t, raw2, parts[1])
 

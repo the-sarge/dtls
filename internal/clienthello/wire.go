@@ -8,9 +8,10 @@ import (
 	"encoding/binary"
 	"fmt"
 
+	"golang.org/x/crypto/cryptobyte"
+
 	dtlserrors "github.com/pion/dtls/v4/internal/errors"
 	"github.com/pion/dtls/v4/pkg/protocol/extension"
-	"golang.org/x/crypto/cryptobyte"
 )
 
 // Wire retains the original ClientHello fields. Byte slices reference the input;

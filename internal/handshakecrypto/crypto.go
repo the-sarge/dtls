@@ -453,7 +453,7 @@ func ValidateCertificateSignatureAlgorithms(certs []*x509.Certificate, allowedAl
 	}
 
 	// Validate each certificate's signature algorithm (except the root, which we trust)
-	for i := 0; i < len(certs)-1; i++ {
+	for i := range len(certs) - 1 {
 		cert := certs[i]
 		certAlg, err := signaturehash.FromCertificate(cert)
 		if err != nil {

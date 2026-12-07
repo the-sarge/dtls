@@ -20,10 +20,11 @@ import (
 	"strings"
 	"time"
 
+	"golang.org/x/term"
+
 	"github.com/pion/dtls/v4"
 	"github.com/pion/dtls/v4/pkg/crypto/selfsign"
 	"github.com/pion/dtls/v4/pkg/protocol"
-	"golang.org/x/term"
 )
 
 const (
@@ -81,7 +82,7 @@ func serve(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	defer udp.Close() //nolint:errcheck
+	defer udp.Close()
 	store := newStore()
 	fmt.Println("Listening on", udp.LocalAddr(), "(handles one client at a time)")
 	for ctx.Err() == nil {
@@ -104,7 +105,7 @@ func serve(ctx context.Context) error {
 		if err = ep.start(ctx, data, peer); err == nil {
 			err = ep.run(ctx, peer, nil)
 		}
-		ep.close() //nolint:contextcheck
+		ep.close()
 		reportPeerError(err)
 	}
 
@@ -139,9 +140,9 @@ func client(ctx context.Context) (result error) {
 	if err != nil {
 		return err
 	}
-	defer udp.Close() //nolint:errcheck
+	defer udp.Close()
 	ep := &endpoint{conn: conn, udp: udp, early: early}
-	defer func() { //nolint:contextcheck
+	defer func() {
 		ep.close()
 		saveErr := store.save(ticketPath, password)
 		result = errors.Join(result, saveErr)
@@ -234,7 +235,7 @@ func isTimeout(err error) bool {
 
 func (e *endpoint) run(ctx context.Context, peer net.Addr, lines <-chan string) error {
 	for ctx.Err() == nil {
-		if err := e.drain(); err != nil { //nolint:contextcheck
+		if err := e.drain(); err != nil {
 			return err
 		}
 		select {
@@ -247,7 +248,7 @@ func (e *endpoint) run(ctx context.Context, peer net.Addr, lines <-chan string) 
 
 				continue
 			}
-			if _, err := e.conn.Write([]byte(text)); err != nil { //nolint:contextcheck
+			if _, err := e.conn.Write([]byte(text)); err != nil {
 				return err
 			}
 
@@ -441,7 +442,7 @@ func loadServerCertificate(certPath, keyPath string) (tls.Certificate, error) {
 }
 
 func writeIdentityFile(path string, block *pem.Block) error {
-	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600) //nolint:gosec
+	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
 		return err
 	}
@@ -455,7 +456,7 @@ func writeIdentityFile(path string, block *pem.Block) error {
 
 func readPassphrase() (string, error) {
 	fmt.Fprint(os.Stderr, "Session-file passphrase (hidden): ")
-	password, err := term.ReadPassword(int(os.Stdin.Fd())) //nolint:gosec
+	password, err := term.ReadPassword(int(os.Stdin.Fd()))
 	fmt.Fprintln(os.Stderr)
 	if err != nil {
 		return "", err

@@ -18,7 +18,7 @@ type OIDFilter struct {
 }
 
 // OIDFilters is the oid_filters payload.
-type OIDFilters struct {
+type OIDFilters struct { //nolint:recvcheck // Value receivers preserve exported interface satisfaction alongside pointer Unmarshal.
 	Filters []OIDFilter
 }
 

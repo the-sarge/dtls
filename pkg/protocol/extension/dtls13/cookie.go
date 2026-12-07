@@ -15,7 +15,7 @@ const maxCookieSize = 0xffff - 2
 
 // Cookie is the cookie extension payload used in HelloRetryRequest and the
 // subsequent ClientHello.
-type Cookie struct {
+type Cookie struct { //nolint:recvcheck // Value receivers preserve exported interface satisfaction alongside pointer Unmarshal.
 	Cookie []byte
 }
 

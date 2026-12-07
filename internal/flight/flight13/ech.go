@@ -10,6 +10,8 @@ import (
 	"hash"
 	"slices"
 
+	"golang.org/x/crypto/cryptobyte"
+
 	"github.com/pion/dtls/v4/internal/clienthello"
 	dtlsconfig "github.com/pion/dtls/v4/internal/config"
 	"github.com/pion/dtls/v4/internal/ech"
@@ -21,7 +23,6 @@ import (
 	"github.com/pion/dtls/v4/pkg/protocol/extension"
 	extension13 "github.com/pion/dtls/v4/pkg/protocol/extension/dtls13"
 	"github.com/pion/dtls/v4/pkg/protocol/handshake"
-	"golang.org/x/crypto/cryptobyte"
 )
 
 // acceptECH verifies confirmation over the exact received ServerHello or HRR,
@@ -143,7 +144,7 @@ func (h *handshakeContext) processECHClientHello(item dtlsflight.DecodedHandshak
 	}
 	parsed := &handshake.Handshake{Header: item.Parsed.Header, Message: inner}
 	// Typed parsers can discard unknown fields.
-	parsed.Header.Length = uint32(len(context.Inner)) //nolint:gosec
+	parsed.Header.Length = uint32(len(context.Inner)) //nolint:gosec // Inner ClientHello length fits uint24 handshake header.
 	parsed.Header.FragmentOffset = 0
 	parsed.Header.FragmentLength = parsed.Header.Length
 	data, err := parsed.Header.Marshal()

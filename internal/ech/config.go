@@ -11,9 +11,10 @@ import (
 	"slices"
 	"strings"
 
+	"golang.org/x/crypto/cryptobyte"
+
 	"github.com/pion/dtls/v4/internal/clienthello"
 	"github.com/pion/dtls/v4/pkg/protocol/extension"
-	"golang.org/x/crypto/cryptobyte"
 )
 
 const Version uint16 = 0xfe0d
@@ -52,7 +53,7 @@ func ParseConfig(data []byte) (skip bool, config Config, err error) {
 		return true, Config{}, nil
 	}
 	config.Raw = bytes.Clone(data)
-	if err := config.parseContents(input); err != nil {
+	if err := parseConfigContents(&config, input); err != nil {
 		return false, Config{}, err
 	}
 
@@ -86,14 +87,14 @@ func ParseConfigList(data []byte) ([]Config, error) {
 	return configs, nil
 }
 
-func (config *Config) parseContents(input cryptobyte.String) error { // Parse fields in wire order.
+func parseConfigContents(config *Config, input cryptobyte.String) error { // Parse fields in wire order.
 	var publicKey, suites, name cryptobyte.String
 	if !input.ReadUint8(&config.ConfigID) || !input.ReadUint16(&config.KemID) ||
 		!input.ReadUint16LengthPrefixed(&publicKey) || !input.ReadUint16LengthPrefixed(&suites) {
 		return ErrInvalid
 	}
 	config.PublicKey = bytes.Clone(publicKey)
-	if err := config.parseCipherSuites(suites); err != nil {
+	if err := parseConfigCipherSuites(config, suites); err != nil {
 		return err
 	}
 	if !input.ReadUint8(&config.MaxNameLength) || !input.ReadUint8LengthPrefixed(&name) {
@@ -109,7 +110,7 @@ func (config *Config) parseContents(input cryptobyte.String) error { // Parse fi
 	return nil
 }
 
-func (config *Config) parseCipherSuites(suites cryptobyte.String) error {
+func parseConfigCipherSuites(config *Config, suites cryptobyte.String) error {
 	for !suites.Empty() {
 		var suite CipherSuite
 		if !suites.ReadUint16(&suite.KDFID) || !suites.ReadUint16(&suite.AEADID) {

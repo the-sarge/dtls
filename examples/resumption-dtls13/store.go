@@ -15,8 +15,9 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/pion/dtls/v4"
 	"golang.org/x/crypto/scrypt"
+
+	"github.com/pion/dtls/v4"
 )
 
 var errTicketFile = errors.New("invalid ticket file or incorrect passphrase")
@@ -93,7 +94,7 @@ func ticketCipher(password string, salt []byte) (cipher.AEAD, error) {
 }
 
 func (s *sessionStore) load(path, password string) (bool, error) {
-	data, err := os.ReadFile(path) //nolint:gosec
+	data, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return false, nil
 	}
@@ -128,7 +129,7 @@ func (s *sessionStore) load(path, password string) (bool, error) {
 
 func (s *sessionStore) save(path, password string) error {
 	s.Lock()
-	plaintext, err := json.Marshal(s.sessions)
+	plaintext, err := json.Marshal(s.sessions) //nolint:gosec // Plaintext JSON is immediately AEAD-encrypted and cleared.
 	s.Unlock()
 	if err != nil {
 		return err
@@ -147,19 +148,19 @@ func (s *sessionStore) save(path, password string) error {
 		return err
 	}
 	data := aead.Seal(nil, nonce, plaintext, nil)
-	data = append(append(salt, nonce...), data...) //nolint:makezero
+	data = append(append(salt, nonce...), data...) //nolint:makezero // Concatenating filled salt, nonce, and ciphertext slices.
 	file, err := os.CreateTemp(filepath.Dir(path), ".dtls-ticket-*")
 	if err != nil {
 		return err
 	}
-	defer os.Remove(file.Name()) //nolint:errcheck
+	defer os.Remove(file.Name())
 	_, writeErr := file.Write(data)
 	closeErr := file.Close()
 	if err = errors.Join(writeErr, closeErr); err != nil {
 		return err
 	}
 
-	return os.Rename(file.Name(), path) //nolint:gosec
+	return os.Rename(file.Name(), path)
 }
 
 type connectionStore struct {

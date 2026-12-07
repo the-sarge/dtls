@@ -8,6 +8,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	"github.com/pion/dtls/v4/pkg/crypto/clientcertificate"
 	"github.com/pion/dtls/v4/pkg/crypto/hash"
 	"github.com/pion/dtls/v4/pkg/crypto/signature"
@@ -18,8 +21,6 @@ import (
 	"github.com/pion/dtls/v4/pkg/protocol/handshake"
 	handshake12 "github.com/pion/dtls/v4/pkg/protocol/handshake/dtls12"
 	handshake13 "github.com/pion/dtls/v4/pkg/protocol/handshake/dtls13"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 func TestHandshakeMessage(t *testing.T) {
@@ -41,11 +42,11 @@ func TestHandshakeMessage(t *testing.T) {
 	parsedHandshake := &handshake.Handshake{Header: handshake.Header{Length: 0x29, FragmentLength: 0x29, Type: handshake.TypeClientHello}, Message: clientHello}
 
 	h := &handshake.Handshake{}
-	assert.NoError(t, h.Unmarshal(rawHandshakeMessage))
+	require.NoError(t, h.Unmarshal(rawHandshakeMessage))
 	assert.Equal(t, parsedHandshake, h, "handshakeMessageClientHello unmarshal")
 
 	raw, err := h.Marshal()
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.Equal(t, rawHandshakeMessage, raw, "handshakeMessageClientHello marshal")
 }
 
@@ -61,7 +62,7 @@ func (m *countingMessage) MarshalTo(out []byte) (int, error) {
 }
 
 func TestHandshakeMarshalToReturnsChildByteCount(t *testing.T) {
-	errMessage := errors.New("message marshal failed") //nolint:err113
+	errMessage := errors.New("message marshal failed")
 	for name, messageErr := range map[string]error{"Success": nil, "MessageError": errMessage} {
 		t.Run(name, func(t *testing.T) {
 			message := &countingMessage{MessageFinished: &handshake.MessageFinished{VerifyData: make([]byte, 3)}, err: messageErr}
@@ -69,7 +70,7 @@ func TestHandshakeMarshalToReturnsChildByteCount(t *testing.T) {
 
 			n, err := (&handshake.Handshake{Message: message}).MarshalTo(out)
 
-			assert.ErrorIs(t, err, messageErr)
+			require.ErrorIs(t, err, messageErr)
 			assert.Equal(t, handshake.HeaderLength+2, n)
 		})
 	}

@@ -6,10 +6,11 @@ package handshake
 import (
 	"testing"
 
-	dtlserrors "github.com/pion/dtls/v4/internal/errors"
-	types "github.com/pion/dtls/v4/pkg/crypto/ciphersuite"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	dtlserrors "github.com/pion/dtls/v4/internal/errors"
+	types "github.com/pion/dtls/v4/pkg/crypto/ciphersuite"
 )
 
 func TestHandshakeMessageClientKeyExchange(t *testing.T) {
@@ -19,11 +20,11 @@ func TestHandshakeMessageClientKeyExchange(t *testing.T) {
 	c := &MessageClientKeyExchange{
 		KeyExchangeAlgorithm: types.KeyExchangeAlgorithmEcdhe,
 	}
-	assert.NoError(t, c.Unmarshal(rawClientKeyExchange))
+	require.NoError(t, c.Unmarshal(rawClientKeyExchange))
 	assert.Equal(t, parsedClientKeyExchange, c)
 
 	raw, err := c.Marshal()
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.Equal(t, rawClientKeyExchange, raw)
 }
 
@@ -77,7 +78,7 @@ func TestHandshakeMessageClientKeyExchange_PublicKeyTooLong(t *testing.T) {
 	cert := &MessageClientKeyExchange{IdentityHint: []byte("identity"), PublicKey: make([]byte, 256), KeyExchangeAlgorithm: types.KeyExchangeAlgorithmEcdhe}
 
 	raw, err := cert.Marshal()
-	assert.ErrorIs(t, err, dtlserrors.ErrPublicKeyTooLong)
+	require.ErrorIs(t, err, dtlserrors.ErrPublicKeyTooLong)
 	assert.Nil(t, raw)
 
 	out := make([]byte, cert.MarshalSize())
@@ -85,7 +86,7 @@ func TestHandshakeMessageClientKeyExchange_PublicKeyTooLong(t *testing.T) {
 		out[i] = 0xaa
 	}
 	n, err := cert.MarshalTo(out)
-	assert.ErrorIs(t, err, dtlserrors.ErrPublicKeyTooLong)
+	require.ErrorIs(t, err, dtlserrors.ErrPublicKeyTooLong)
 	assert.Zero(t, n)
 	assert.NotContains(t, out, byte(0x00))
 }

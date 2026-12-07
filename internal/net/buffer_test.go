@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func equalInt(t *testing.T, expected, actual int) {
@@ -52,50 +53,50 @@ func TestBuffer(t *testing.T) {
 	buffer := NewPacketBuffer()
 	packet := make([]byte, 4)
 	addr, err := net.ResolveUDPAddr("udp", "127.0.0.1:5684")
-	assert.NoError(t, err)
+	require.NoError(t, err)
 
 	// Write once.
 	n, err := buffer.WriteTo([]byte{0, 1}, addr)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	equalInt(t, 2, n)
 
 	// Read once.
 	var raddr net.Addr
 	n, raddr, err = buffer.ReadFrom(packet)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	equalInt(t, 2, n)
 	equalBytes(t, []byte{0, 1}, packet[:n])
 	equalUDPAddr(t, addr, raddr)
 
 	// Read deadline.
-	assert.NoError(t, buffer.SetReadDeadline(time.Unix(0, 1)))
+	require.NoError(t, buffer.SetReadDeadline(time.Unix(0, 1)))
 
 	n, raddr, err = buffer.ReadFrom(packet)
-	assert.ErrorIs(t, err, ErrTimeout)
+	require.ErrorIs(t, err, ErrTimeout)
 	equalInt(t, 0, n)
 	equalUDPAddr(t, nil, raddr)
 
 	// Reset deadline.
-	assert.NoError(t, buffer.SetReadDeadline(time.Time{}))
+	require.NoError(t, buffer.SetReadDeadline(time.Time{}))
 
 	// Write twice.
 	n, err = buffer.WriteTo([]byte{2, 3, 4}, addr)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	equalInt(t, 3, n)
 
 	n, err = buffer.WriteTo([]byte{5, 6, 7}, addr)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	equalInt(t, 3, n)
 
 	// Read twice.
 	n, raddr, err = buffer.ReadFrom(packet)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	equalInt(t, 3, n)
 	equalBytes(t, []byte{2, 3, 4}, packet[:n])
 	equalUDPAddr(t, addr, raddr)
 
 	n, raddr, err = buffer.ReadFrom(packet)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	equalInt(t, 3, n)
 	equalBytes(t, []byte{5, 6, 7}, packet[:n])
 	equalUDPAddr(t, addr, raddr)
@@ -109,11 +110,11 @@ func TestBuffer(t *testing.T) {
 
 	// Future writes will error.
 	_, err = buffer.WriteTo([]byte{4}, addr)
-	assert.Error(t, err)
+	require.Error(t, err)
 
 	// But we can read the remaining data.
 	n, raddr, err = buffer.ReadFrom(packet)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	equalInt(t, 1, n)
 	equalBytes(t, []byte{3}, packet[:n])
 	equalUDPAddr(t, addr, raddr)
@@ -126,26 +127,26 @@ func TestBuffer(t *testing.T) {
 func TestShortBuffer(t *testing.T) {
 	buffer := NewPacketBuffer()
 	addr, err := net.ResolveUDPAddr("udp", "127.0.0.1:5684")
-	assert.NoError(t, err)
+	require.NoError(t, err)
 
 	// Write once.
 	n, err := buffer.WriteTo([]byte{0, 1, 2, 3}, addr)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	equalInt(t, 4, n)
 	n, err = buffer.WriteTo([]byte{4, 5, 6}, addr)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	equalInt(t, 3, n)
 
 	// Try to read with a short buffer.
 	packet := make([]byte, 3)
 	var raddr net.Addr
 	n, raddr, err = buffer.ReadFrom(packet)
-	assert.ErrorIs(t, err, io.ErrShortBuffer)
+	require.ErrorIs(t, err, io.ErrShortBuffer)
 	equalUDPAddr(t, nil, raddr)
 	equalInt(t, 0, n)
 
 	n, raddr, err = buffer.ReadFrom(packet)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	equalUDPAddr(t, addr, raddr)
 	equalInt(t, 3, n)
 	assert.Equal(t, []byte{4, 5, 6}, packet)
@@ -160,41 +161,41 @@ func TestShortBuffer(t *testing.T) {
 func TestResizeWraparound(t *testing.T) {
 	buffer := NewPacketBuffer()
 	addr, err := net.ResolveUDPAddr("udp", "127.0.0.1:5684")
-	assert.NoError(t, err)
+	require.NoError(t, err)
 
 	n, err := buffer.WriteTo([]byte{1}, addr)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	equalInt(t, 1, n)
 
 	// Trigger resize from 1 -> 2.
 	n, err = buffer.WriteTo([]byte{2}, addr)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	equalInt(t, 1, n)
 
 	// Read once to ensure the read index is non-zero when the next resize
 	// happens.
 	dst := make([]byte, 1)
 	n, _, err = buffer.ReadFrom(dst)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	equalInt(t, 1, n)
 	equalBytes(t, []byte{1}, dst[:n])
 
 	// Trigger resize from 2 -> 4.
 	n, err = buffer.WriteTo([]byte{3}, addr)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	equalInt(t, 1, n)
 
 	// Write another packet after resizing to ensure we retain buffered packets
 	// before and after the resize.
 	n, err = buffer.WriteTo([]byte{4}, addr)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	equalInt(t, 1, n)
 
 	// Read out all buffered packets. They should 1) all be readable from the
 	// buffer and 2) be read in order.
 	for i := 2; i < 5; i++ {
 		n, _, err = buffer.ReadFrom(dst)
-		assert.NoError(t, err)
+		require.NoError(t, err)
 		equalInt(t, 1, n)
 		equalBytes(t, []byte{byte(i)}, dst[:n])
 	}
@@ -205,7 +206,7 @@ func TestResizeRechecksCapacityAfterAcquiringReadLock(t *testing.T) {
 	addr := &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 5684}
 
 	_, err := buffer.WriteTo([]byte{1}, addr)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 
 	buffer.readLock.Lock()
 	writeDone := make(chan error, 1)
@@ -232,7 +233,7 @@ func TestResizeRechecksCapacityAfterAcquiringReadLock(t *testing.T) {
 
 	select {
 	case err = <-writeDone:
-		assert.NoError(t, err)
+		require.NoError(t, err)
 	case <-time.After(time.Second):
 		assert.Fail(t, "timed out waiting for writer to return")
 
@@ -243,7 +244,7 @@ func TestResizeRechecksCapacityAfterAcquiringReadLock(t *testing.T) {
 
 	packet := make([]byte, 1)
 	n, _, err := buffer.ReadFrom(packet)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	equalInt(t, 1, n)
 	equalBytes(t, []byte{2}, packet[:n])
 }
@@ -251,44 +252,44 @@ func TestResizeRechecksCapacityAfterAcquiringReadLock(t *testing.T) {
 func TestWraparound(t *testing.T) {
 	buffer := NewPacketBufferWithSize(4)
 	addr, err := net.ResolveUDPAddr("udp", "127.0.0.1:5684")
-	assert.NoError(t, err)
+	require.NoError(t, err)
 
 	// Write multiple.
 	n, err := buffer.WriteTo([]byte{0, 1, 2, 3}, addr)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	equalInt(t, 4, n)
 
 	n, err = buffer.WriteTo([]byte{4, 5}, addr)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	equalInt(t, 2, n)
 
 	n, err = buffer.WriteTo([]byte{6, 7, 8}, addr)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	equalInt(t, 3, n)
 
 	// Read once.
 	packet := make([]byte, 4)
 	var raddr net.Addr
 	n, raddr, err = buffer.ReadFrom(packet)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	equalInt(t, 4, n)
 	equalBytes(t, []byte{0, 1, 2, 3}, packet[:n])
 	equalUDPAddr(t, addr, raddr)
 
 	// Write again.
 	n, err = buffer.WriteTo([]byte{9, 10, 11}, addr)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	equalInt(t, 3, n)
 
 	// Write again and verify buffer did not grew.
 	n, err = buffer.WriteTo([]byte{12, 13, 14, 15, 16, 17, 18, 19}, addr)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	equalInt(t, 8, n)
 	equalInt(t, 4, len(buffer.packets))
 
 	// Write again and verify packet dropped.
 	_, err = buffer.WriteTo([]byte{12, 13, 14, 15, 16, 17, 18, 19}, addr)
-	assert.Error(t, err)
+	require.Error(t, err)
 	equalInt(t, 4, len(buffer.packets))
 
 	// Close.
@@ -298,19 +299,19 @@ func TestWraparound(t *testing.T) {
 func TestWraparoundUnbounded(t *testing.T) {
 	buffer := NewPacketBuffer()
 	addr, err := net.ResolveUDPAddr("udp", "127.0.0.1:5684")
-	assert.NoError(t, err)
+	require.NoError(t, err)
 
 	// Write multiple.
 	n, err := buffer.WriteTo([]byte{0, 1, 2, 3}, addr)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	equalInt(t, 4, n)
 
 	n, err = buffer.WriteTo([]byte{4, 5}, addr)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	equalInt(t, 2, n)
 
 	n, err = buffer.WriteTo([]byte{6, 7, 8}, addr)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	equalInt(t, 3, n)
 
 	// Verify underlying buffer length.
@@ -322,14 +323,14 @@ func TestWraparoundUnbounded(t *testing.T) {
 	packet := make([]byte, 4)
 	var raddr net.Addr
 	n, raddr, err = buffer.ReadFrom(packet)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	equalInt(t, 4, n)
 	equalBytes(t, []byte{0, 1, 2, 3}, packet[:n])
 	equalUDPAddr(t, addr, raddr)
 
 	// Write again.
 	n, err = buffer.WriteTo([]byte{9, 10, 11}, addr)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	equalInt(t, 3, n)
 
 	// Verify underlying buffer length.
@@ -338,7 +339,7 @@ func TestWraparoundUnbounded(t *testing.T) {
 
 	// Write again and verify buffer grew.
 	n, err = buffer.WriteTo([]byte{12, 13, 14, 15, 16, 17, 18, 19}, addr)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	equalInt(t, 8, n)
 	equalInt(t, 4, len(buffer.packets))
 
@@ -349,7 +350,7 @@ func TestWraparoundUnbounded(t *testing.T) {
 func TestBufferAsync(t *testing.T) {
 	buffer := NewPacketBuffer()
 	addr, err := net.ResolveUDPAddr("udp", "127.0.0.1:5684")
-	assert.NoError(t, err)
+	require.NoError(t, err)
 
 	// Start up a goroutine to start a blocking read.
 	done := make(chan string)
@@ -380,14 +381,14 @@ func TestBufferAsync(t *testing.T) {
 
 	// Write once
 	n, err := buffer.WriteTo([]byte{0, 1}, addr)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	equalInt(t, 2, n)
 
 	// Wait for the reader to start reading again.
 	time.Sleep(time.Millisecond)
 
 	// Close will unblock the reader.
-	assert.NoError(t, buffer.Close())
+	require.NoError(t, buffer.Close())
 
 	routineFail, ok := <-done
 	assert.False(t, ok, routineFail)
@@ -413,12 +414,12 @@ func TestBufferCloseUnblocksAllReaders(t *testing.T) {
 	}
 
 	time.Sleep(10 * time.Millisecond)
-	assert.NoError(t, buffer.Close())
+	require.NoError(t, buffer.Close())
 
 	for range readerCount {
 		select {
 		case err := <-results:
-			assert.ErrorIs(t, err, io.EOF)
+			require.ErrorIs(t, err, io.EOF)
 		case <-time.After(time.Second):
 			assert.Fail(t, "timed out waiting for blocked reader to return")
 
@@ -454,13 +455,13 @@ func TestBufferWritesUnblockAllReaders(t *testing.T) {
 			// Each reader consumes one datagram, even with a short buffer.
 			for range readerCount {
 				_, err := buffer.WriteTo(test.payload, addr)
-				assert.NoError(t, err)
+				require.NoError(t, err)
 			}
 
 			for range readerCount {
 				select {
 				case err := <-results:
-					assert.ErrorIs(t, err, test.wantErr)
+					require.ErrorIs(t, err, test.wantErr)
 				case <-time.After(time.Second):
 					assert.Fail(t, "timed out waiting for blocked reader to return")
 
@@ -471,7 +472,7 @@ func TestBufferWritesUnblockAllReaders(t *testing.T) {
 	}
 }
 
-func benchmarkBufferWR(b *testing.B, size int64, write bool, grow int) { // nolint:unparam
+func benchmarkBufferWR(b *testing.B, size int64, write bool, grow int) {
 	b.Helper()
 
 	addr, err := net.ResolveUDPAddr("udp", "127.0.0.1:5684")
@@ -485,24 +486,24 @@ func benchmarkBufferWR(b *testing.B, size int64, write bool, grow int) { // noli
 	pad := make([]byte, 1022)
 	for len(buffer.packets) < grow {
 		_, err := buffer.WriteTo(pad, addr)
-		assert.NoError(b, err)
+		require.NoError(b, err)
 	}
 	for buffer.read != buffer.write {
 		_, _, err := buffer.ReadFrom(pad)
-		assert.NoError(b, err)
+		require.NoError(b, err)
 	}
 
 	if write {
 		_, err := buffer.WriteTo(packet, addr)
-		assert.NoError(b, err)
+		require.NoError(b, err)
 	}
 
 	b.SetBytes(size)
 	b.ResetTimer()
 
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		_, err := buffer.WriteTo(packet, addr)
-		assert.NoError(b, err)
+		require.NoError(b, err)
 
 		_, _, err = buffer.ReadFrom(packet)
 		assert.NoError(b, err)
@@ -544,7 +545,7 @@ func benchmarkBuffer(b *testing.B, size int64) {
 	}
 
 	addr, err := net.ResolveUDPAddr("udp", "127.0.0.1:5684")
-	assert.NoError(b, err)
+	require.NoError(b, err)
 
 	buffer := NewPacketBufferWithSize(b.N)
 	b.SetBytes(size)
@@ -568,7 +569,7 @@ func benchmarkBuffer(b *testing.B, size int64) {
 
 	b.ResetTimer()
 
-	for i := 0; i < b.N; i++ {
+	for range b.N {
 		var err error
 		for {
 			_, err = buffer.WriteTo(packet, addr)
@@ -577,7 +578,7 @@ func benchmarkBuffer(b *testing.B, size int64) {
 			}
 			time.Sleep(time.Microsecond)
 		}
-		assert.NoError(b, err)
+		require.NoError(b, err)
 	}
 
 	assert.NoError(b, buffer.Close())
@@ -611,11 +612,11 @@ func FuzzPacketBuffer_WriteReadRoundTrip(f *testing.F) {
 		addr := &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 5684}
 
 		n, err := buf.WriteTo(p1, addr)
-		assert.NoError(t, err)
+		require.NoError(t, err)
 		assert.Equal(t, len(p1), n)
 
 		n, err = buf.WriteTo(p2, addr)
-		assert.NoError(t, err)
+		require.NoError(t, err)
 		assert.Equal(t, len(p2), n)
 
 		readOnce := func(expect []byte) {
@@ -623,14 +624,14 @@ func FuzzPacketBuffer_WriteReadRoundTrip(f *testing.F) {
 			n, raddr, errRead := buf.ReadFrom(rb)
 
 			if len(expect) > len(rb) {
-				assert.ErrorIs(t, errRead, io.ErrShortBuffer)
+				require.ErrorIs(t, errRead, io.ErrShortBuffer)
 				assert.Equal(t, 0, n)
 				assert.Nil(t, raddr)
 
 				return
 			}
 
-			assert.NoError(t, errRead)
+			require.NoError(t, errRead)
 			assert.Equal(t, len(expect), n)
 			assert.Equal(t, expect, rb[:n])
 			assert.NotNil(t, raddr)
@@ -640,9 +641,9 @@ func FuzzPacketBuffer_WriteReadRoundTrip(f *testing.F) {
 		readOnce(p1)
 		readOnce(p2)
 
-		assert.NoError(t, buf.Close())
+		require.NoError(t, buf.Close())
 		_, err = buf.WriteTo([]byte{1}, addr)
-		assert.Error(t, err)
+		require.Error(t, err)
 
 		rb := make([]byte, int(readCap))
 		_, _, err = buf.ReadFrom(rb)
@@ -660,30 +661,30 @@ func FuzzPacketBuffer_DeadlineAndShortBuffer(f *testing.F) {
 		buf := NewPacketBuffer()
 		defer func() { _ = buf.Close() }()
 
-		assert.NoError(t, buf.SetReadDeadline(time.Unix(0, 1)))
+		require.NoError(t, buf.SetReadDeadline(time.Unix(0, 1)))
 		rb := make([]byte, int(readCap))
 		n, addr, err := buf.ReadFrom(rb)
-		assert.ErrorIs(t, err, ErrTimeout)
+		require.ErrorIs(t, err, ErrTimeout)
 		assert.Equal(t, 0, n)
 		assert.Nil(t, addr)
 
-		assert.NoError(t, buf.SetReadDeadline(time.Time{}))
+		require.NoError(t, buf.SetReadDeadline(time.Time{}))
 
 		ua := &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 9999}
 		n, err = buf.WriteTo(payload, ua)
-		assert.NoError(t, err)
+		require.NoError(t, err)
 		assert.Equal(t, len(payload), n)
 		n, err = buf.WriteTo([]byte{0x7f}, ua)
-		assert.NoError(t, err)
+		require.NoError(t, err)
 		assert.Equal(t, 1, n)
 
 		n, addr, err = buf.ReadFrom(rb)
 		if len(payload) > len(rb) {
-			assert.ErrorIs(t, err, io.ErrShortBuffer)
+			require.ErrorIs(t, err, io.ErrShortBuffer)
 			assert.Equal(t, 0, n)
 			assert.Nil(t, addr)
 		} else {
-			assert.NoError(t, err)
+			require.NoError(t, err)
 			assert.Equal(t, len(payload), n)
 			assert.Equal(t, payload, rb[:n])
 			assert.NotNil(t, addr)
@@ -691,7 +692,7 @@ func FuzzPacketBuffer_DeadlineAndShortBuffer(f *testing.F) {
 		}
 
 		n, addr, err = buf.ReadFrom(make([]byte, 1))
-		assert.NoError(t, err)
+		require.NoError(t, err)
 		assert.Equal(t, 1, n)
 		assert.Equal(t, ua.String(), addr.String())
 	})
@@ -707,7 +708,7 @@ func FuzzPacketBuffer_CloseSemantics(f *testing.F) {
 		addr := &net.UDPAddr{IP: net.IPv4(10, 0, 0, 1), Port: 4242}
 
 		_, err := buf.WriteTo(first, addr)
-		assert.NoError(t, err)
+		require.NoError(t, err)
 		_, err = buf.WriteTo(second, addr)
 		assert.NoError(t, err)
 
@@ -716,7 +717,7 @@ func FuzzPacketBuffer_CloseSemantics(f *testing.F) {
 		readAll := func(expect []byte) {
 			rb := make([]byte, len(expect))
 			n, raddr, errRead := buf.ReadFrom(rb)
-			assert.NoError(t, errRead)
+			require.NoError(t, errRead)
 			assert.Equal(t, len(expect), n)
 			assert.Equal(t, expect, rb[:n])
 			assert.NotNil(t, raddr)
@@ -726,7 +727,7 @@ func FuzzPacketBuffer_CloseSemantics(f *testing.F) {
 		readAll(second)
 
 		_, _, err = buf.ReadFrom(make([]byte, 1))
-		assert.ErrorIs(t, err, io.EOF)
+		require.ErrorIs(t, err, io.EOF)
 
 		_, err = buf.WriteTo([]byte{1}, addr)
 		assert.Error(t, err)

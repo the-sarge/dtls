@@ -54,7 +54,7 @@ func Chat(conn io.ReadWriter) {
 // Check is a helper to throw errors in the examples.
 func Check(err error) {
 	var netError net.Error
-	if errors.As(err, &netError) && netError.Temporary() { //nolint:staticcheck
+	if errors.As(err, &netError) && netError.Temporary() { //nolint:staticcheck // Example checks deprecated net.Error.Temporary() for legacy retry handling.
 		fmt.Printf("Warning: %v\n", err)
 	} else if err != nil {
 		fmt.Printf("error: %v\n", err)

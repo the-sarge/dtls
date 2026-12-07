@@ -8,11 +8,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	dtlserrors "github.com/pion/dtls/v4/internal/errors"
 	"github.com/pion/dtls/v4/pkg/protocol"
 	"github.com/pion/dtls/v4/pkg/protocol/alert"
 	"github.com/pion/dtls/v4/pkg/protocol/extension"
-	"github.com/stretchr/testify/assert"
 )
 
 type mismatchedExtension struct{}
@@ -63,7 +65,7 @@ func TestHelloMarshalValidatesFieldsBeforePreparingExtensions(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			encoded, err := test.message.Marshal()
 			assert.Nil(t, encoded)
-			assert.ErrorIs(t, err, test.err)
+			require.ErrorIs(t, err, test.err)
 			assert.Zero(t, unexpectedExtension.sizeCalls)
 			assert.Zero(t, unexpectedExtension.dataCalls)
 		})
@@ -73,13 +75,13 @@ func TestHelloMarshalValidatesFieldsBeforePreparingExtensions(t *testing.T) {
 func TestMessageServerHelloExtensionFramingErrorIsClassified(t *testing.T) {
 	cipherSuiteID := uint16(0xc02b)
 	raw, err := (&MessageServerHello{Version: protocol.Version1_2, CipherSuiteID: &cipherSuiteID, CompressionMethod: &protocol.CompressionMethod{}}).Marshal()
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	raw[len(raw)-1] = 1
 
 	err = (&MessageServerHello{}).Unmarshal(raw)
-	assert.ErrorIs(t, err, dtlserrors.ErrLengthMismatch)
+	require.ErrorIs(t, err, dtlserrors.ErrLengthMismatch)
 	var got *alert.Alert
-	assert.ErrorAs(t, err, &got)
+	require.ErrorAs(t, err, &got)
 	assert.Equal(t, alert.DecodeError, got.Description)
 }
 
@@ -90,7 +92,7 @@ func TestMessageServerHelloRejectsHelloRetryRequestWithoutSupportedVersions(t *t
 	random.UnmarshalFixed(randomFixed)
 	cipherSuiteID := uint16(0x1301)
 	raw, err := (&MessageServerHello{Version: protocol.Version1_2, Random: random, CipherSuiteID: &cipherSuiteID, CompressionMethod: &protocol.CompressionMethod{}}).Marshal()
-	assert.NoError(t, err)
+	require.NoError(t, err)
 
 	for name, input := range map[string][]byte{
 		"empty vector":   raw,
@@ -98,9 +100,9 @@ func TestMessageServerHelloRejectsHelloRetryRequestWithoutSupportedVersions(t *t
 	} {
 		t.Run(name, func(t *testing.T) {
 			err := (&MessageServerHello{}).Unmarshal(input)
-			assert.ErrorIs(t, err, dtlserrors.ErrMissingSupportedVersionsExtension)
+			require.ErrorIs(t, err, dtlserrors.ErrMissingSupportedVersionsExtension)
 			var got *alert.Alert
-			assert.ErrorAs(t, err, &got)
+			require.ErrorAs(t, err, &got)
 			assert.Equal(t, alert.MissingExtension, got.Description)
 		})
 	}
@@ -121,11 +123,11 @@ func TestHandshakeMessageServerHello(t *testing.T) {
 	}
 
 	c := &MessageServerHello{}
-	assert.NoError(t, c.Unmarshal(rawServerHello))
+	require.NoError(t, c.Unmarshal(rawServerHello))
 	assert.Equal(t, parsedServerHello, c, "handshakeMessageServerHello mismatch")
 
 	raw, err := c.Marshal()
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.Equal(t, rawServerHello, raw, "handshakeMessageServerHello mismatch")
 }
 
@@ -144,11 +146,11 @@ func TestHandshakeMessageServerHelloSessionID(t *testing.T) {
 	sessionID := []byte{0xe0, 0xe1, 0xe2, 0xe3, 0xe4, 0xe5, 0xe6, 0xe7, 0xe8, 0xe9, 0xea, 0xeb, 0xec, 0xed, 0xee, 0xef, 0xf0, 0xf1, 0xf2, 0xf3, 0xf4, 0xf5, 0xf6, 0xf7, 0xf8, 0xf9, 0xfa, 0xfb, 0xfc, 0xfd, 0xfe, 0xff}
 
 	c := &MessageServerHello{}
-	assert.NoError(t, c.Unmarshal(rawServerHello))
+	require.NoError(t, c.Unmarshal(rawServerHello))
 	assert.Equal(t, sessionID, c.SessionID, "handshakeMessageServerHello invalid SessionID")
 
 	raw, err := c.Marshal()
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.Equal(t, rawServerHello, raw, "handshakeMessageServerHello mismatch")
 }
 
@@ -189,7 +191,7 @@ func TestMessageServerHelloMarshalToReportsNoBytesOnExtensionError(t *testing.T)
 	n, err := message.MarshalTo(out)
 
 	assert.Zero(t, n)
-	assert.ErrorIs(t, err, dtlserrors.ErrLengthMismatch)
+	require.ErrorIs(t, err, dtlserrors.ErrLengthMismatch)
 	assert.Equal(t, want, out)
 }
 
@@ -207,13 +209,13 @@ func TestExtensionMessageMarshalToReportsNoBytesOnPreparationError(t *testing.T)
 
 			n, err := message.MarshalTo(out)
 			assert.Zero(t, n)
-			assert.ErrorIs(t, err, dtlserrors.ErrLengthMismatch)
+			require.ErrorIs(t, err, dtlserrors.ErrLengthMismatch)
 			assert.Equal(t, want, out)
 
 			handshakeOut := bytes.Repeat([]byte{0xaa}, HeaderLength+message.MarshalSize())
 			n, err = (&Handshake{Message: message}).MarshalTo(handshakeOut)
 			assert.Equal(t, HeaderLength, n)
-			assert.ErrorIs(t, err, dtlserrors.ErrLengthMismatch)
+			require.ErrorIs(t, err, dtlserrors.ErrLengthMismatch)
 			assert.Equal(t, want, handshakeOut[HeaderLength:])
 		})
 	}

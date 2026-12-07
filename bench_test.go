@@ -8,11 +8,13 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	cryptosuite "github.com/pion/dtls/v4/pkg/crypto/ciphersuite"
 	"github.com/pion/dtls/v4/pkg/crypto/selfsign"
 	"github.com/pion/dtls/v4/pkg/protocol"
 	"github.com/pion/dtls/v4/pkg/protocol/handshake"
-	"github.com/stretchr/testify/assert"
 )
 
 func benchmarkConn(b *testing.B, payloadSize int64) {
@@ -23,7 +25,7 @@ func benchmarkConn(b *testing.B, payloadSize int64) {
 
 		ca, cb := packetPipe()
 		certificate, err := selfsign.GenerateSelfSigned()
-		assert.NoError(b, err)
+		require.NoError(b, err)
 		server := make(chan *Conn)
 
 		go func() {
@@ -40,13 +42,13 @@ func benchmarkConn(b *testing.B, payloadSize int64) {
 			client, cErr := testClient(ctx, ca, ca.RemoteAddr(), []ClientOption{WithInsecureSkipVerify(true)}, false)
 			assert.NoError(b, cErr)
 			for {
-				_, cErr = client.Write(hw) //nolint:contextcheck
+				_, cErr = client.Write(hw)
 				assert.NoError(b, cErr)
 			}
 		}()
 		s := <-server
 		buf := make([]byte, 2048)
-		for i := 0; i < b.N; i++ {
+		for range b.N {
 			_, err = s.Read(buf)
 			assert.NoError(b, err)
 		}
@@ -61,7 +63,7 @@ func BenchmarkConnReadWrite(b *testing.B) {
 
 func BenchmarkHandshakeFragmentFit(b *testing.B) {
 	capabilities, err := cryptosuite.NewAEADCapabilities(protocol.Version1_3, maxDTLS13InnerPlaintextLen, 0, 16, 16)
-	assert.NoError(b, err)
+	require.NoError(b, err)
 	for _, tc := range []struct {
 		name    string
 		mtu     int

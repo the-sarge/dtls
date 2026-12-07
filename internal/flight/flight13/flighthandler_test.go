@@ -8,6 +8,9 @@ import (
 	"crypto/tls"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	"github.com/pion/dtls/v4/internal/ciphersuite"
 	dtlsconfig "github.com/pion/dtls/v4/internal/config"
 	dtlserrors "github.com/pion/dtls/v4/internal/errors"
@@ -24,8 +27,6 @@ import (
 	extension13 "github.com/pion/dtls/v4/pkg/protocol/extension/dtls13"
 	"github.com/pion/dtls/v4/pkg/protocol/handshake"
 	handshake13 "github.com/pion/dtls/v4/pkg/protocol/handshake/dtls13"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 func TestInitialKeyShareGroups(t *testing.T) {
@@ -72,7 +73,7 @@ func TestProtectedFlightParseFailureClientCertificateRequired(t *testing.T) {
 	require.NotNil(t, failure.alert)
 	assert.Equal(t, alert.Fatal, failure.alert.Level)
 	assert.Equal(t, alert.CertificateRequired, failure.alert.Description)
-	assert.ErrorIs(t, failure.err, dtlserrors.ErrClientCertificateRequired)
+	require.ErrorIs(t, failure.err, dtlserrors.ErrClientCertificateRequired)
 	var classified *alert.Alert
 	require.ErrorAs(t, failure.err, &classified)
 	assert.Equal(t, failure.alert, classified)
@@ -126,7 +127,7 @@ func TestPullProtectedHandshakeFlightDistinguishesIncompleteAndInvalid(t *testin
 		pull := pullProtectedHandshakeFlight(dtlsflight.NewCache(), rule, -1)
 		require.True(t, pull.ready)
 		require.NotNil(t, pull.failure)
-		assert.ErrorIs(t, pull.failure.err, dtlserrors.ErrHandshakeSequenceOverflow)
+		require.ErrorIs(t, pull.failure.err, dtlserrors.ErrHandshakeSequenceOverflow)
 		var classified *alert.Alert
 		require.ErrorAs(t, pull.failure.err, &classified)
 		assert.Equal(t, alert.DecodeError, classified.Description)
@@ -158,7 +159,7 @@ func TestPullProtectedHandshakeFlightDistinguishesIncompleteAndInvalid(t *testin
 		pull := pullProtectedHandshakeFlight(cache, rule, 0)
 		require.True(t, pull.ready)
 		require.NotNil(t, pull.failure)
-		assert.ErrorIs(t, pull.failure.err, dtlserrors.ErrExtensionNotAllowed)
+		require.ErrorIs(t, pull.failure.err, dtlserrors.ErrExtensionNotAllowed)
 		var classified *alert.Alert
 		require.ErrorAs(t, pull.failure.err, &classified)
 		assert.Equal(t, alert.IllegalParameter, classified.Description)
@@ -240,7 +241,7 @@ func TestFlight5ClientCertificateClonesCertificateAuthorities(t *testing.T) {
 	_, err := flight5ClientCertificate(cfg, request)
 	require.NoError(t, err)
 	assert.Equal(t, []byte{0x01, 0x02}, authority)
-	assert.Equal(t, []byte{0x01, 0x02}, request.Extensions[1].(*extension13.CertificateAuthorities).Authorities[0]) //nolint:forcetypeassert
+	assert.Equal(t, []byte{0x01, 0x02}, request.Extensions[1].(*extension13.CertificateAuthorities).Authorities[0])
 }
 
 func TestFlight4GenerateCertificateFailures(t *testing.T) {

@@ -68,9 +68,9 @@ func main() {
 				}
 			}
 			// Check if the IP address is in the map, and the IP address has exceeded the limit (Brute Force Attack protection)
-			attemptIP := addr.(*net.UDPAddr).IP.String() //nolint
+			attemptIP := addr.(*net.UDPAddr).IP.String() //nolint:forcetypeassert // Example listener only serves UDP addresses.
 			if attempts[attemptIP] > 10 {
-				return fmt.Errorf("too many attempts from this IP address") //nolint
+				return fmt.Errorf("too many attempts from this IP address")
 			}
 			// Here I increment the number of attempts for this IP address (Brute Force Attack protection)
 			attempts[attemptIP]++
@@ -102,7 +102,7 @@ func main() {
 			// *************** Brute Force Attack protection ***************
 			// Here I decrease the number of attempts for this IP address
 			attemptsMutex.Lock()
-			attemptIP := conn.(*dtls.Conn).RemoteAddr().(*net.UDPAddr).IP.String() //nolint
+			attemptIP := conn.(*dtls.Conn).RemoteAddr().(*net.UDPAddr).IP.String() //nolint:forcetypeassert // Example listener only returns *dtls.Conn over UDP.
 			attempts[attemptIP]--
 			// If the number of attempts for this IP address is 0, I delete the IP address from the map
 			if attempts[attemptIP] == 0 {

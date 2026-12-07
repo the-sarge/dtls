@@ -11,10 +11,11 @@ import (
 	"math"
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	cryptosuite "github.com/pion/dtls/v4/pkg/crypto/ciphersuite"
 	"github.com/pion/dtls/v4/pkg/protocol"
 	"github.com/pion/dtls/v4/pkg/protocol/recordlayer"
-	"github.com/stretchr/testify/require"
 )
 
 type testRecord uint64
@@ -35,7 +36,7 @@ func (r testRecord) AuthenticationData(recordLen int) ([]byte, error) {
 	additionalData[8] = byte(protocol.ContentTypeApplicationData)
 	additionalData[9] = protocol.Version1_2.Major()
 	additionalData[10] = protocol.Version1_2.Minor()
-	binary.BigEndian.PutUint16(additionalData[11:], uint16(recordLen)) //nolint:gosec // Bounded above.
+	binary.BigEndian.PutUint16(additionalData[11:], uint16(recordLen))
 
 	return additionalData[:], nil
 }
