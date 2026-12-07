@@ -510,7 +510,7 @@ func unsignedServerKeyExchange(state *dtlsstate.State12, identityHint []byte) *h
 
 func serverCIDExtension(state *dtlsstate.State12, cfg *dtlsconfig.HandshakeConfig, offer negotiation.ClientHelloSnapshot) (*extension.ConnectionID, error) {
 	if cfg.ConnectionIDGenerator == nil || !offer.Offered(extension.TypeConnectionID) {
-		return nil, nil //nolint:nilnil // No alert and no error signals normal flight progression. // No extension is a successful outcome.
+		return nil, nil //nolint:nilnil // Omitting the optional CID extension is a valid outcome.
 	}
 	cid := state.LocalConnectionID()
 	if !state.LocalCIDOffered {

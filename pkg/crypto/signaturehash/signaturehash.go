@@ -23,7 +23,7 @@ import (
 // digital signatures.
 //
 // https://tools.ietf.org/html/rfc5246#section-7.4.1.4.1
-type Algorithm struct { //nolint:recvcheck // Value receivers preserve exported interface satisfaction alongside pointer Unmarshal.
+type Algorithm struct { //nolint:recvcheck // Private read-only helpers (validForVersion, matchesECDSACurve) use value receivers; exported Marshal/Unmarshal use pointer receivers.
 	Hash      hash.Algorithm
 	Signature signature.Algorithm
 }

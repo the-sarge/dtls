@@ -83,13 +83,13 @@ func TestHKDFLabel_Encoding_Shape_Context_Too_Big(t *testing.T) {
 	invalidContext := bytes.Repeat([]byte{1}, 256)
 
 	_, err := HkdfExpandLabel(sha256.New, secret, validLabel, invalidContext, 32)
-	require.ErrorIs(t, dtlserrors.ErrKeyScheduleContextTooBig, err)
+	require.ErrorIs(t, err, dtlserrors.ErrKeyScheduleContextTooBig)
 	assert.Len(t, invalidContext, 256)
 
 	invalidContext = bytes.NewBufferString(strings.Repeat("a", 256)).Bytes()
 
 	_, err = HkdfExpandLabel(sha256.New, secret, validLabel, invalidContext, 32)
-	require.ErrorIs(t, dtlserrors.ErrKeyScheduleContextTooBig, err)
+	require.ErrorIs(t, err, dtlserrors.ErrKeyScheduleContextTooBig)
 	assert.Len(t, invalidContext, 256)
 }
 

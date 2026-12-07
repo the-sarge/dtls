@@ -611,7 +611,7 @@ func (p *postHandshake) newReliableFlight(category postHandshakeCategory, messag
 		Content: &handshake.Handshake{
 			Header: handshake.Header{
 				Type: message.Type(), MessageSequence: sequence,
-				Length: uint32(length), FragmentLength: uint32(length), //nolint:gosec // Post-handshake message length is bounds-checked above.
+				Length: uint32(length), FragmentLength: uint32(length), //nolint:gosec // Callers pass marshaled NewConnectionID/KeyUpdate/NewSessionTicket body lengths or fixed RequestConnectionID MarshalSize (all <= uint24 max).
 			},
 			Message: message,
 		},

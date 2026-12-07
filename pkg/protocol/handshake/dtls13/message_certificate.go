@@ -152,12 +152,12 @@ func (m *MessageCertificate) marshalTo(out []byte, extensions [][]byte, certsSiz
 	// Start with certificate_request_context (1-byte length prefix)
 
 	offset := 0
-	out[0] = byte(len(m.CertificateRequestContext)) //nolint:gosec // G115
+	out[0] = byte(len(m.CertificateRequestContext)) //nolint:gosec // prepareMarshal validates len(CertificateRequestContext) <= 255.
 	offset += 1
 	offset += copy(out[offset:], m.CertificateRequestContext)
 
 	// Add certificate_list with 3-byte length prefix
-	util.PutBigEndianUint24(out[offset:], uint32(certsSize)) //nolint:gosec // G115
+	util.PutBigEndianUint24(out[offset:], uint32(certsSize)) //nolint:gosec // prepareMarshal validates certsSize <= maxUint24.
 	offset += 3
 
 	// Build certificate_list
@@ -166,7 +166,7 @@ func (m *MessageCertificate) marshalTo(out []byte, extensions [][]byte, certsSiz
 
 		// Add cert_data as a 3-byte length prefix
 		certDataLen := len(entry.CertificateData)
-		util.PutBigEndianUint24(out[offset:], uint32(certDataLen)) //nolint:gosec // G115
+		util.PutBigEndianUint24(out[offset:], uint32(certDataLen)) //nolint:gosec // prepareMarshal validates 0 < certDataLen <= maxUint24.
 		offset += 3
 		offset += copy(out[offset:], entry.CertificateData)
 

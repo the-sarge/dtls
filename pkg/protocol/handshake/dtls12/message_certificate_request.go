@@ -82,7 +82,7 @@ func (m *MessageCertificateRequest) MarshalTo(out []byte) (int, error) {
 	}
 
 	offset := 0
-	out[offset] = byte(len(m.CertificateTypes)) //nolint:gosec // G115
+	out[offset] = byte(len(m.CertificateTypes)) //nolint:gosec // validateMarshal enforces len(CertificateTypes) <= 255.
 	offset += 1
 	for _, v := range m.CertificateTypes {
 		out[offset] = byte(v)

@@ -170,36 +170,33 @@ func TestListenerAcceptFilter(t *testing.T) {
 			require.NoError(t, err)
 
 			var wgAcceptLoop sync.WaitGroup
-			wgAcceptLoop.Add(1)
 			defer func() {
-				require.NoError(t, listener.Close())
+				closeErr := listener.Close()
 				wgAcceptLoop.Wait()
+				require.NoError(t, closeErr)
 			}()
 			aAddr, ok := listener.Addr().(*net.UDPAddr)
 			assert.True(t, ok)
 			conn, err := net.DialUDP(network, nil, aAddr)
 			require.NoError(t, err)
-
-			_, err = conn.Write(testCase.packet)
-			require.NoError(t, err)
-
 			defer func() {
 				assert.NoError(t, conn.Close())
 			}()
 
-			chAccepted := make(chan struct{})
-			go func() {
-				defer wgAcceptLoop.Done()
+			_, err = conn.Write(testCase.packet)
+			require.NoError(t, err)
 
-				conn, _, aArr := listener.Accept()
+			chAccepted := make(chan struct{})
+			wgAcceptLoop.Go(func() {
+				acceptedConn, _, aArr := listener.Accept()
 				if aArr != nil {
 					assert.ErrorIs(t, aArr, ErrClosedListener)
 
 					return
 				}
 				close(chAccepted)
-				assert.NoError(t, conn.Close())
-			}()
+				assert.NoError(t, acceptedConn.Close())
+			})
 
 			var accepted bool
 			select {
@@ -228,6 +225,15 @@ func TestListenerConcurrent(t *testing.T) {
 	listener, err := listenAddr(network, addr, WithBacklog(backlog))
 	require.NoError(t, err)
 
+	var wg sync.WaitGroup
+	listenerClosed := false
+	defer func() {
+		if !listenerClosed {
+			_ = listener.Close()
+		}
+		wg.Wait()
+	}()
+
 	for i := range backlog + 1 {
 		addr, ok := listener.Addr().(*net.UDPAddr)
 		assert.True(t, ok)
@@ -251,14 +257,20 @@ func TestListenerConcurrent(t *testing.T) {
 
 			continue
 		}
+		connClosed := false
+		defer func() {
+			if !connClosed {
+				_ = conn.Close()
+			}
+		}()
 		b := make([]byte, 1)
 		n, _, lErr := conn.ReadFrom(b)
 		require.NoError(t, lErr)
 		assert.Equal(t, []byte{byte(i)}, b[:n])
+		connClosed = true
 		require.NoError(t, conn.Close())
 	}
 
-	var wg sync.WaitGroup
 	wg.Go(func() {
 		conn, _, lErr := listener.Accept()
 		assert.ErrorIs(t, lErr, ErrClosedListener) //nolint:testifylint // Runs in a wg.Go goroutine where require.FailNow is unsafe.
@@ -268,9 +280,10 @@ func TestListenerConcurrent(t *testing.T) {
 	})
 
 	time.Sleep(100 * time.Millisecond) // Last Accept should be discarded
-	require.NoError(t, listener.Close())
-
+	listenerClosed = true
+	closeErr := listener.Close()
 	wg.Wait()
+	require.NoError(t, closeErr)
 }
 
 func pipe() (dtlsnet.PacketListener, net.PacketConn, *net.UDPConn, error) {

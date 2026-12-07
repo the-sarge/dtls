@@ -2602,8 +2602,9 @@ func assertConnectionIDs(t *testing.T, state *dtlsstate.State13, localCID, remot
 	}
 	assertConnectionIDValue(t, localCID, state.LocalConnectionIDForInboundRecords())
 	assert.Equal(t, len(localCID), state.CID.Receive.Length)
-	assert.Equal(t, state.CID.Receive.Expected, len(localCID) > 0)
-	assert.Equal(t, len(localCID) > 0, state.CID.Receive.CanSendNewConnectionID)
+	wantReceiveCID := len(localCID) > 0
+	assert.Equal(t, wantReceiveCID, state.CID.Receive.Expected)
+	assert.Equal(t, wantReceiveCID, state.CID.Receive.CanSendNewConnectionID)
 	assert.Equal(t, len(remoteCID) > 0, state.CID.Send.UseCID)
 	assertConnectionIDValue(t, remoteCID, state.CID.Send.Active)
 }
