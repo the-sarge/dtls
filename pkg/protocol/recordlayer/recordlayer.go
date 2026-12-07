@@ -22,7 +22,7 @@ const (
 
 	maxConnectionIDLength      = math.MaxUint8
 	minDTLSCiphertextRecordLen = 16
-	maxDTLSCiphertextRecordLen = (1 << 14) + 256
+	maxDTLSCiphertextRecordLen = recordwire.MaxCiphertextRecordLen
 )
 
 // RecordConfig selects fixed-header fields. Version is the wire version.

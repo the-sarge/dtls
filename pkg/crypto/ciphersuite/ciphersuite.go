@@ -163,6 +163,12 @@ func (c Capabilities) MaskLen() int {
 	return c.maskSampleLen
 }
 
+// MaxPlaintextLen returns the maximum plaintext length accepted by protection.
+// It is zero for zero-value capabilities.
+func (c Capabilities) MaxPlaintextLen() int {
+	return c.maxPlaintextLen
+}
+
 // ProtectedLen returns the exact protected payload length for plaintextLen.
 func (c Capabilities) ProtectedLen(plaintextLen int) (int, error) {
 	if c.mode == 0 || plaintextLen < 0 || plaintextLen > c.maxPlaintextLen {

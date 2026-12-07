@@ -1185,6 +1185,415 @@ func TestProcessProtectedHandshakePacketFiltersACKedFragments(t *testing.T) {
 	assert.Greater(t, prepared[0].tracked.Number.SequenceNumber, sequence)
 }
 
+type maxPlaintextTrafficSuite struct {
+	cryptosuite.TrafficSuite
+	id           cryptosuite.ID
+	capabilities cryptosuite.Capabilities
+	maxPlaintext int
+	sealedCount  atomic.Int64
+	maxObserved  atomic.Int64
+}
+
+func (s *maxPlaintextTrafficSuite) ID() cryptosuite.ID { return s.id }
+
+func (s *maxPlaintextTrafficSuite) Capabilities() cryptosuite.Capabilities { return s.capabilities }
+
+func (s *maxPlaintextTrafficSuite) NewTrafficProtection(secret cryptosuite.TrafficSecret) (cryptosuite.TrafficProtection, error) {
+	protection, err := s.TrafficSuite.NewTrafficProtection(secret)
+	if err != nil {
+		return nil, err
+	}
+
+	return &maxPlaintextTrafficProtection{TrafficProtection: protection, suite: s}, nil
+}
+
+type maxPlaintextTrafficProtection struct {
+	cryptosuite.TrafficProtection
+	suite *maxPlaintextTrafficSuite
+}
+
+func (p *maxPlaintextTrafficProtection) Seal(record cryptosuite.Record, plaintext []byte) ([]byte, error) {
+	if len(plaintext) > p.suite.maxPlaintext {
+		return nil, fmt.Errorf("%w: plaintext length %d exceeds limit %d", cryptosuite.ErrInvalidCapabilities, len(plaintext), p.suite.maxPlaintext)
+	}
+	p.suite.sealedCount.Add(1)
+	for observed := int64(len(plaintext)); ; {
+		current := p.suite.maxObserved.Load()
+		if observed <= current || p.suite.maxObserved.CompareAndSwap(current, observed) {
+			break
+		}
+	}
+
+	return p.TrafficProtection.Seal(record, plaintext)
+}
+
+func TestCustomSuiteHandshakeFragmentSizing(t *testing.T) {
+	const (
+		suiteMaxPlaintext = 256
+		mtu               = 1200
+	)
+	capabilities, err := cryptosuite.NewAEADCapabilities(protocol.Version1_3, suiteMaxPlaintext, 0, 16, 16)
+	require.NoError(t, err)
+	suite := &maxPlaintextTrafficSuite{
+		TrafficSuite: trafficSuiteForTest(t),
+		id:           0xffaa,
+		capabilities: capabilities,
+		maxPlaintext: suiteMaxPlaintext,
+	}
+	certificate, err := selfsign.GenerateSelfSigned()
+	require.NoError(t, err)
+	ca, cb := packetPipe()
+	t.Cleanup(func() {
+		_ = ca.Close()
+		_ = cb.Close()
+	})
+	custom := WithCustomCipherSuites(func() []cryptosuite.Suite { return []cryptosuite.Suite{suite} })
+	client, err := Client(ca, ca.RemoteAddr(),
+		WithMinVersion(protocol.Version1_3),
+		WithMaxVersion(protocol.Version1_3),
+		WithMTU(mtu),
+		WithInsecureSkipVerify(true),
+		WithCipherSuites(suite.ID()),
+		custom,
+	)
+	require.NoError(t, err)
+	server, err := Server(cb, cb.RemoteAddr(),
+		WithMinVersion(protocol.Version1_3),
+		WithMaxVersion(protocol.Version1_3),
+		WithMTU(mtu),
+		WithCertificates(certificate),
+		WithCipherSuites(suite.ID()),
+		custom,
+	)
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		_ = client.Close()
+		_ = server.Close()
+	})
+
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	clientErrCh := make(chan error, 1)
+	go func() {
+		handshakeErr := client.HandshakeContext(ctx)
+		if handshakeErr != nil {
+			cancel()
+		}
+		clientErrCh <- handshakeErr
+	}()
+	serverErr := server.HandshakeContext(ctx)
+	if serverErr != nil {
+		cancel()
+	}
+	clientErr := <-clientErrCh
+	require.NoError(t, serverErr)
+	require.NoError(t, clientErr)
+
+	clientState, ok := client.ConnectionState()
+	require.True(t, ok)
+	serverState, ok := server.ConnectionState()
+	require.True(t, ok)
+	assert.Equal(t, suite.ID(), clientState.CipherSuiteID)
+	assert.Equal(t, suite.ID(), serverState.CipherSuiteID)
+	assert.Positive(t, suite.sealedCount.Load())
+	assert.EqualValues(t, suiteMaxPlaintext, suite.maxObserved.Load())
+}
+
+type sizingTrafficProtection struct {
+	capabilities cryptosuite.Capabilities
+}
+
+func (p *sizingTrafficProtection) Seal(_ cryptosuite.Record, plaintext []byte) ([]byte, error) {
+	protectedLen, err := p.capabilities.ProtectedLen(len(plaintext))
+	if err != nil {
+		return nil, err
+	}
+
+	return make([]byte, protectedLen), nil
+}
+
+func (*sizingTrafficProtection) Open(cryptosuite.Record, []byte) ([]byte, error) {
+	return nil, cryptosuite.ErrAuthenticationFailed
+}
+
+func (*sizingTrafficProtection) Mask([]byte) ([]byte, error) {
+	return make([]byte, 2), nil
+}
+
+func TestCustomSuiteUnifiedCiphertextCeilingFragment(t *testing.T) {
+	capabilities, err := cryptosuite.NewAEADCapabilities(protocol.Version1_3, 16384, 241, 16, 16)
+	require.NoError(t, err)
+	layout := handshakeRecordLayout{
+		capabilities: capabilities,
+		mtu:          20000,
+		headerLen:    5,
+		limit:        maxDTLS13InnerPlaintextLen,
+		padded:       true,
+	}
+
+	deficit, err := layout.remaining(handshake.HeaderLength+16371, 0)
+	require.NoError(t, err)
+	assert.Equal(t, -1, deficit, "16641-byte protected payload must report a 1-byte deficit")
+
+	fit, err := layout.remaining(handshake.HeaderLength+16370, 0)
+	require.NoError(t, err)
+	assert.Zero(t, fit, "16640-byte protected payload must fit at the unified ciphertext ceiling")
+
+	maskOverCapabilities, err := cryptosuite.NewAEADCapabilities(protocol.Version1_3, maxDTLS13InnerPlaintextLen, 256, 16, recordwire.MaxCiphertextRecordLen+1)
+	require.NoError(t, err)
+	maskOverLayout := layout
+	maskOverLayout.capabilities = maskOverCapabilities
+	maskDeficit, err := maskOverLayout.remaining(handshake.HeaderLength+1, 0)
+	require.NoError(t, err)
+	assert.Equal(t, -1, maskDeficit, "mask padding pushing protected payload to 16641 must report a deficit")
+
+	maskFitCapabilities, err := cryptosuite.NewAEADCapabilities(protocol.Version1_3, maxDTLS13InnerPlaintextLen, 256, 16, recordwire.MaxCiphertextRecordLen)
+	require.NoError(t, err)
+	maskFitLayout := layout
+	maskFitLayout.capabilities = maskFitCapabilities
+	maskFit, err := maskFitLayout.remaining(handshake.HeaderLength+1, 0)
+	require.NoError(t, err)
+	assert.Zero(t, maskFit, "mask padding reaching 16640 must fit")
+
+	conn, _ := newTestConnWithWriteProtection(t)
+	conn.maximumTransmissionUnit = 20000
+	state, ok := conn.state.(*dtlsstate.State13)
+	require.True(t, ok)
+	generation, ok := state.TrafficKeys.Write(dtlsflight13.EpochHandshake)
+	require.True(t, ok)
+	generation.CipherSuite = &customCapabilitiesSuite{Suite: state.CipherSuite, capabilities: capabilities}
+	generation.Protection = &sizingTrafficProtection{capabilities: capabilities}
+
+	message := &handshake.Handshake{Message: &handshake.MessageFinished{VerifyData: bytes.Repeat([]byte{0x5a}, 16371)}}
+	outbound := &dtlsflight.Outbound{
+		Epoch:      dtlsflight13.EpochHandshake,
+		Content:    message,
+		Protection: dtlsflight.ProtectionCiphertext,
+		TrackACK:   true,
+	}
+	prepared, err := conn.prepareHandshakeRecords(outbound, message)
+	require.NoError(t, err)
+	require.Len(t, prepared, 2)
+	assert.EqualValues(t, 16370, prepared[0].tracked.Fragments[0].Length)
+	assert.EqualValues(t, 1, prepared[1].tracked.Fragments[0].Length)
+	parsed, err := recordlayer.ParseRecord(prepared[0].raw, 0)
+	require.NoError(t, err)
+	assert.Len(t, parsed.Payload(), recordwire.MaxCiphertextRecordLen)
+}
+
+type failingTrafficProtection struct {
+	cryptosuite.TrafficProtection
+	sealErr     error
+	sealedCount *atomic.Int64
+}
+
+func (p *failingTrafficProtection) Seal(record cryptosuite.Record, plaintext []byte) ([]byte, error) {
+	if p.sealedCount != nil {
+		p.sealedCount.Add(1)
+	}
+	if p.sealErr != nil {
+		return nil, p.sealErr
+	}
+
+	return p.TrafficProtection.Seal(record, plaintext)
+}
+
+func TestCustomSuiteImpossibleHandshakeFragment(t *testing.T) {
+	message := &handshake.Handshake{Message: &handshake.MessageFinished{VerifyData: bytes.Repeat([]byte{0x5a}, 100)}}
+	newOutbound := func() *dtlsflight.Outbound {
+		return &dtlsflight.Outbound{
+			Epoch:      dtlsflight13.EpochHandshake,
+			Content:    message,
+			Protection: dtlsflight.ProtectionCiphertext,
+		}
+	}
+
+	t.Run("ImpossibleFit", func(t *testing.T) {
+		conn, _ := newTestConnWithWriteProtection(t)
+		conn.maximumTransmissionUnit = 1200
+		state, ok := conn.state.(*dtlsstate.State13)
+		require.True(t, ok)
+
+		// Minimum non-empty DTLS 1.3 handshake inner plaintext is 12 (header) + 1 (body) + 1 (type) = 14.
+		capabilities, err := cryptosuite.NewAEADCapabilities(protocol.Version1_3, handshake.HeaderLength+1, 0, 16, 16)
+		require.NoError(t, err)
+		var sealedCount atomic.Int64
+		generation, ok := state.TrafficKeys.Write(dtlsflight13.EpochHandshake)
+		require.True(t, ok)
+		generation.CipherSuite = &customCapabilitiesSuite{Suite: state.CipherSuite, capabilities: capabilities}
+		generation.Protection = &failingTrafficProtection{TrafficProtection: generation.Protection, sealedCount: &sealedCount}
+
+		paddingCalls := 0
+		conn.paddingLengthGenerator = func(uint) uint {
+			paddingCalls++
+
+			return 0
+		}
+
+		outbound := newOutbound()
+		_, err = conn.prepareHandshakeRecords(outbound, message)
+		require.ErrorIs(t, err, dtlserrors.ErrInvalidPacketLength)
+		assert.Zero(t, sealedCount.Load(), "impossible fragment must fail before sealing or sending")
+		assert.LessOrEqual(t, paddingCalls, 4, "impossible fragment must fail without an unbounded search")
+		assert.Nil(t, outbound.HandshakeFragments)
+	})
+
+	t.Run("MalformedCapabilities", func(t *testing.T) {
+		conn, _ := newTestConnWithWriteProtection(t)
+		conn.maximumTransmissionUnit = 1200
+		state, ok := conn.state.(*dtlsstate.State13)
+		require.True(t, ok)
+
+		var sealedCount atomic.Int64
+		generation, ok := state.TrafficKeys.Write(dtlsflight13.EpochHandshake)
+		require.True(t, ok)
+		generation.CipherSuite = &customCapabilitiesSuite{Suite: state.CipherSuite}
+		generation.Protection = &failingTrafficProtection{TrafficProtection: generation.Protection, sealedCount: &sealedCount}
+
+		_, err := conn.prepareHandshakeRecords(newOutbound(), message)
+		require.ErrorIs(t, err, cryptosuite.ErrInvalidCapabilities)
+		assert.Zero(t, sealedCount.Load())
+
+		_, err = (handshakeRecordLayout{
+			mtu:       1200,
+			headerLen: 5,
+			limit:     maxDTLS13InnerPlaintextLen,
+			padded:    true,
+		}).remaining(handshake.HeaderLength+1, 0)
+		require.ErrorIs(t, err, cryptosuite.ErrInvalidCapabilities)
+	})
+
+	t.Run("ProviderFailure", func(t *testing.T) {
+		conn, _ := newTestConnWithWriteProtection(t)
+		conn.maximumTransmissionUnit = 1200
+		state, ok := conn.state.(*dtlsstate.State13)
+		require.True(t, ok)
+
+		capabilities, err := cryptosuite.NewAEADCapabilities(protocol.Version1_3, 256, 0, 16, 16)
+		require.NoError(t, err)
+		errProviderFailure := errors.New("provider seal failure")
+		generation, ok := state.TrafficKeys.Write(dtlsflight13.EpochHandshake)
+		require.True(t, ok)
+		generation.CipherSuite = &customCapabilitiesSuite{Suite: state.CipherSuite, capabilities: capabilities}
+		generation.Protection = &failingTrafficProtection{TrafficProtection: generation.Protection, sealErr: errProviderFailure}
+
+		_, err = conn.prepareHandshakeRecords(newOutbound(), message)
+		require.ErrorIs(t, err, errProviderFailure)
+	})
+}
+
+type customCapabilitiesSuite struct {
+	cryptosuite.Suite
+	capabilities cryptosuite.Capabilities
+}
+
+func (s *customCapabilitiesSuite) Capabilities() cryptosuite.Capabilities {
+	return s.capabilities
+}
+
+type legacyLenRecordingProtection struct {
+	capabilities  cryptosuite.Capabilities
+	plaintextLens []int
+}
+
+func (p *legacyLenRecordingProtection) Seal(_ cryptosuite.Record, plaintext []byte) ([]byte, error) {
+	p.plaintextLens = append(p.plaintextLens, len(plaintext))
+	protectedLen, err := p.capabilities.ProtectedLen(len(plaintext))
+	if err != nil {
+		return nil, err
+	}
+
+	return make([]byte, protectedLen), nil
+}
+
+func (*legacyLenRecordingProtection) Open(cryptosuite.Record, []byte) ([]byte, error) {
+	return nil, cryptosuite.ErrAuthenticationFailed
+}
+
+func TestCustomSuiteLegacyHandshakeFragmentLayout(t *testing.T) {
+	baseSuite := ciphersuite.ForID(cryptosuite.TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256)
+	cbcCapabilities, err := cryptosuite.NewCBCCapabilities(64, 32, 16)
+	require.NoError(t, err)
+	message := &handshake.Handshake{Message: &handshake.MessageFinished{VerifyData: bytes.Repeat([]byte{0x5a}, 150)}}
+
+	for _, tc := range []struct {
+		name              string
+		mtu               int
+		cid               []byte
+		padding           uint
+		wantPlaintextLens []int
+	}{
+		// 150-byte body with 12-byte handshake header: max body 52 per 64-byte record -> 52, 52, 46.
+		{name: "CBCNoCID", mtu: 1200, wantPlaintextLens: []int{64, 64, 58}},
+		// With CID inner content type (1) + padding (3): max body 48 per 64-byte record -> 48, 48, 48, 6.
+		{name: "CBCWithCID", mtu: 1200, cid: []byte("cid1"), padding: 3, wantPlaintextLens: []int{64, 64, 64, 22}},
+		// MTU 135 minus 17-byte CID header leaves 118 bytes: CBC ProtectedLen(64)=128 exceeds 118,
+		// so block rounding forces smaller fragments whose ProtectedLen fits <= 118.
+		{name: "CBCBlockRoundingTightMTU", mtu: 135, cid: []byte("cid1")},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			suite := &customCapabilitiesSuite{Suite: baseSuite, capabilities: cbcCapabilities}
+			protection := &legacyLenRecordingProtection{capabilities: cbcCapabilities}
+			commonState := &dtlsstate.Common{
+				LocalVersion:        protocol.Version1_2,
+				LocalSequenceNumber: map[uint64]uint64{1: 1},
+				RemoteConnectionID:  tc.cid,
+				CipherSuite:         suite,
+			}
+			conn := &Conn{
+				maximumTransmissionUnit: tc.mtu,
+				paddingLengthGenerator:  func(uint) uint { return tc.padding },
+				state:                   &dtlsstate.State12{Common: commonState, Protection: protection},
+			}
+			outbound := &dtlsflight.Outbound{
+				Epoch:      1,
+				Content:    message,
+				Protection: dtlsflight.ProtectionCiphertext,
+			}
+			prepared, prepErr := conn.prepareHandshakeRecords(outbound, message)
+			require.NoError(t, prepErr)
+			require.Greater(t, len(prepared), 1)
+			require.Len(t, protection.plaintextLens, len(prepared))
+			if tc.wantPlaintextLens != nil {
+				assert.Equal(t, tc.wantPlaintextLens, protection.plaintextLens)
+			} else {
+				for _, plaintextLen := range protection.plaintextLens {
+					assert.Less(t, plaintextLen, cbcCapabilities.MaxPlaintextLen())
+				}
+			}
+			var covered uint32
+			for i, record := range prepared {
+				assert.LessOrEqual(t, protection.plaintextLens[i], cbcCapabilities.MaxPlaintextLen())
+				assert.LessOrEqual(t, len(record.raw), tc.mtu)
+				assert.Equal(t, covered, outbound.HandshakeFragments[i].Header.FragmentOffset)
+				covered += outbound.HandshakeFragments[i].Header.FragmentLength
+			}
+			assert.EqualValues(t, 150, covered)
+		})
+	}
+
+	t.Run("MalformedLegacyCapabilities", func(t *testing.T) {
+		suite := &customCapabilitiesSuite{Suite: baseSuite}
+		protection := &legacyLenRecordingProtection{}
+		commonState := &dtlsstate.Common{
+			LocalVersion:        protocol.Version1_2,
+			LocalSequenceNumber: map[uint64]uint64{1: 1},
+			CipherSuite:         suite,
+		}
+		conn := &Conn{
+			maximumTransmissionUnit: 1200,
+			state:                   &dtlsstate.State12{Common: commonState, Protection: protection},
+		}
+		_, prepErr := conn.prepareHandshakeRecords(&dtlsflight.Outbound{
+			Epoch:      1,
+			Content:    message,
+			Protection: dtlsflight.ProtectionCiphertext,
+		}, message)
+		require.ErrorIs(t, prepErr, cryptosuite.ErrInvalidCapabilities)
+		assert.Empty(t, protection.plaintextLens)
+	})
+}
+
 func TestProcessProtectedPacketWritesApplicationData(t *testing.T) {
 	conn, peerCipherSuite := newTestConnWithWriteProtection(t)
 	payload := []byte("application data")

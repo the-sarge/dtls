@@ -1752,6 +1752,9 @@ func (c *Conn) handshakeRecordLayout(outbound *dtlsflight.Outbound) (handshakeRe
 		return layout, dtlserrors.ErrCipherSuiteNotInit
 	}
 	layout.capabilities = common.CipherSuite.Capabilities()
+	if !layout.capabilities.SupportsVersion(protocol.Version1_2) {
+		return layout, cryptosuite.ErrInvalidCapabilities
+	}
 	if c.shouldWrapLegacyCID(outbound.Protection) {
 		layout.headerLen += len(common.RemoteConnectionID)
 		layout.padded = true
@@ -1764,22 +1767,31 @@ func (l handshakeRecordLayout) remaining(plaintextLen int, padding uint) (int, e
 	if l.limit == 0 {
 		return l.mtu - l.headerLen - plaintextLen, nil
 	}
+	suiteLimit := l.capabilities.MaxPlaintextLen()
+	if suiteLimit <= 0 {
+		return 0, cryptosuite.ErrInvalidCapabilities
+	}
+	limit := min(l.limit, suiteLimit)
 	if l.padded {
 		if padding > maxDTLS13InnerPlaintextLen {
 			return -maxDTLS13InnerPlaintextLen, nil
 		}
 		plaintextLen += 1 + int(padding)
 	}
-	if plaintextLen > l.limit {
-		return l.limit - plaintextLen, nil
+	if plaintextLen > limit {
+		return limit - plaintextLen, nil
 	}
 	protectedLen, err := l.capabilities.ProtectedLen(plaintextLen)
 	if err != nil {
 		return 0, err
 	}
 	extra := max(0, l.capabilities.MaskLen()-protectedLen)
+	protectedLimit := l.mtu - l.headerLen
+	if l.capabilities.Version() == protocol.Version1_3 {
+		protectedLimit = min(protectedLimit, recordwire.MaxCiphertextRecordLen)
+	}
 
-	return min(l.limit-plaintextLen-extra, l.mtu-l.headerLen-protectedLen-extra), nil
+	return min(limit-plaintextLen-extra, protectedLimit-protectedLen-extra), nil
 }
 
 func (c *Conn) fitHandshakeFragment(layout handshakeRecordLayout, length int, fixedPadding *uint) (uint32, uint, error) {
