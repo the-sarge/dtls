@@ -64,6 +64,7 @@ type postHandshakeKeyUpdateConn struct {
 	state     *dtlsstate.State13
 	result    *WriteResult
 	committed *dtlsstate.TrafficGeneration
+	commits   int
 }
 
 func (c *postHandshakeKeyUpdateConn) WritePackets(_ context.Context, pkts []*dtlsflight.Outbound) (*WriteResult, error) {
@@ -76,6 +77,7 @@ func (c *postHandshakeKeyUpdateConn) WritePackets(_ context.Context, pkts []*dtl
 }
 
 func (c *postHandshakeKeyUpdateConn) CommitLocalKeyUpdate(generation *dtlsstate.TrafficGeneration) error {
+	c.commits++
 	c.committed = generation
 	c.state.TrafficKeys.Install(generation, nil)
 	c.state.SetLocalEpoch(generation.Epoch)
@@ -143,19 +145,20 @@ func TestPostHandshakeACKCompletesReliableFlight(t *testing.T) {
 	state := dtlsstate.NewState13(false)
 	post := newPostHandshake(handshakeContext{state: &state, cfg: &dtlsconfig.HandshakeConfig{InitialRetransmitInterval: time.Second}})
 	id := postHandshakeFlightID{Category: postHandshakeNewSessionTicket, MessageSequence: 4}
-	flight := &reliablePostHandshakeFlight{ID: id, PendingFragments: make(map[postHandshakeFragment]struct{}), SentRecords: make(map[protocol.RecordNumber]struct{})}
+	flight := &reliablePostHandshakeFlight{ID: id}
 	post.flights[id] = flight
 	firstRecord := protocol.RecordNumber{Epoch: 3, SequenceNumber: 10}
 	retransmitRecord := protocol.RecordNumber{Epoch: 3, SequenceNumber: 11}
 	fragment := SentHandshakeFragment{MessageSequence: 4, Offset: 0, Length: 20}
-	post.registerTransmission(flight, []SentHandshakeRecord{{Number: firstRecord, Fragments: []SentHandshakeFragment{fragment}}}, true)
-	post.registerTransmission(flight, []SentHandshakeRecord{{Number: retransmitRecord, Fragments: []SentHandshakeFragment{fragment}}}, false)
+	post.registerTransmission(flight, []SentHandshakeRecord{{Number: firstRecord, Fragments: []SentHandshakeFragment{fragment}}})
+	post.registerTransmission(flight, []SentHandshakeRecord{{Number: retransmitRecord, Fragments: []SentHandshakeFragment{fragment}}})
 
 	completed := post.applyACK(protocol.ACK{Records: []protocol.RecordNumber{retransmitRecord}})
 	assert.Equal(t, []postHandshakeFlightID{id}, completed)
-	assert.Empty(t, flight.PendingFragments)
+	assert.False(t, flight.ack.hasPending())
 	_, firstStillIndexed := post.recordIndex[firstRecord]
 	assert.True(t, firstStillIndexed)
+	assert.Empty(t, post.applyACK(protocol.ACK{Records: []protocol.RecordNumber{firstRecord}}))
 }
 
 func TestPostHandshakeSkipsCanceledCommand(t *testing.T) {
@@ -224,7 +227,7 @@ func TestPostHandshakeACKReliability(t *testing.T) {
 	firstRecord := protocol.RecordNumber{Epoch: 3, SequenceNumber: 1}
 	secondRecord := protocol.RecordNumber{Epoch: 3, SequenceNumber: 2}
 	post.flights[flight.ID] = flight
-	post.registerTransmission(flight, []SentHandshakeRecord{{Number: firstRecord, Fragments: []SentHandshakeFragment{firstFragment}}, {Number: secondRecord, Fragments: []SentHandshakeFragment{secondFragment}}}, true)
+	post.registerTransmission(flight, []SentHandshakeRecord{{Number: firstRecord, Fragments: []SentHandshakeFragment{firstFragment}}, {Number: secondRecord, Fragments: []SentHandshakeFragment{secondFragment}}})
 
 	// A partial ACK retires the first fragment. Receiving it again makes no
 	// further progress.
@@ -246,7 +249,7 @@ func TestPostHandshakeACKReliability(t *testing.T) {
 		Records: []protocol.RecordNumber{secondRecord},
 	})
 	assert.Equal(t, []postHandshakeFlightID{flight.ID}, completed)
-	assert.Empty(t, flight.PendingFragments)
+	assert.False(t, flight.ack.hasPending())
 	for _, id := range completed {
 		require.NoError(t, post.completePostHandshakeFlight(conn, id))
 	}
@@ -855,22 +858,166 @@ func TestPostHandshakeACKAfterFragmentSplit(t *testing.T) {
 		state := dtlsstate.NewState13(false)
 		post := newPostHandshake(handshakeContext{state: &state, cfg: &dtlsconfig.HandshakeConfig{InitialRetransmitInterval: time.Second}})
 		id := postHandshakeFlightID{Category: postHandshakeNewConnectionID, MessageSequence: 4}
-		flight := &reliablePostHandshakeFlight{ID: id, PendingFragments: make(map[postHandshakeFragment]struct{}), SentRecords: make(map[protocol.RecordNumber]struct{})}
+		flight := &reliablePostHandshakeFlight{
+			ID: id,
+			Packets: []*dtlsflight.Outbound{{
+				Epoch:      3,
+				Protection: dtlsflight.ProtectionCiphertext,
+				TrackACK:   true,
+				Content: &handshake.Handshake{
+					Header:  handshake.Header{Type: handshake.TypeNewConnectionID, MessageSequence: 4, Length: 20, FragmentLength: 20},
+					Message: &handshake.MessageNewConnectionID{},
+				},
+			}},
+		}
 		post.flights[id] = flight
 		original := protocol.RecordNumber{Epoch: 3, SequenceNumber: 10}
 		left, right := protocol.RecordNumber{Epoch: 3, SequenceNumber: 11}, protocol.RecordNumber{Epoch: 3, SequenceNumber: 12}
-		post.registerTransmission(flight, []SentHandshakeRecord{{Number: original, Fragments: []SentHandshakeFragment{{MessageSequence: 4, Length: 20}}}}, true)
+		post.registerTransmission(flight, []SentHandshakeRecord{{Number: original, Fragments: []SentHandshakeFragment{{MessageSequence: 4, Length: 20}}}})
 		post.registerTransmission(flight, []SentHandshakeRecord{
 			{Number: left, Fragments: []SentHandshakeFragment{{MessageSequence: 4, Length: 8}}},
 			{Number: right, Fragments: []SentHandshakeFragment{{MessageSequence: 4, Offset: 8, Length: 12}}},
-		}, false)
+		})
 		assert.Empty(t, post.applyACK(protocol.ACK{Records: []protocol.RecordNumber{left}}))
-		assert.Equal(t, map[postHandshakeFragment]struct{}{{MessageSequence: 4, Offset: 8, Length: 12}: {}}, flight.PendingFragments)
+		assert.Equal(t, map[uint32]uint32{8: 12}, flight.ack.pendingForMessage(4))
 		assert.Empty(t, post.applyACK(protocol.ACK{Records: []protocol.RecordNumber{left}}))
+
+		retransmit := protocol.RecordNumber{Epoch: 3, SequenceNumber: 13}
+		conn := &postHandshakeWriteConn{result: &WriteResult{TrackedRecords: []SentHandshakeRecord{
+			{Number: retransmit, Fragments: []SentHandshakeFragment{{MessageSequence: 4, Offset: 8, Length: 12}}},
+		}}}
+		require.NoError(t, post.retransmitPostHandshakeFlight(t.Context(), conn, flight, time.Now(), true))
+		require.Len(t, conn.writtenPackets, 1)
+		assert.Equal(t, map[uint32]uint32{8: 12}, conn.writtenPackets[0].HandshakeFragmentOffsets)
+
+		finalRecord, lateRecord := right, original
 		if acknowledgeOriginal {
-			right = original
+			finalRecord, lateRecord = original, right
 		}
-		assert.Equal(t, []postHandshakeFlightID{id}, post.applyACK(protocol.ACK{Records: []protocol.RecordNumber{right}}))
-		assert.Empty(t, flight.PendingFragments)
+		require.NoError(t, post.handlePostHandshakeReceive(t.Context(), conn, RecvHandshakeState{
+			ACKs: []protocol.ACK{{Records: []protocol.RecordNumber{finalRecord}}},
+		}))
+		assert.False(t, flight.ack.hasPending())
+		assert.Empty(t, post.flights)
+		assert.Empty(t, post.recordIndex)
+
+		// A retry receipt or late alias after completion cannot recreate retired work.
+		flight.ack.trackRecords([]SentHandshakeRecord{
+			{Number: retransmit, Fragments: []SentHandshakeFragment{{MessageSequence: 4, Offset: 8, Length: 12}}},
+		})
+		assert.False(t, flight.ack.hasPending())
+		assert.Empty(t, post.applyACK(protocol.ACK{Records: []protocol.RecordNumber{lateRecord, retransmit}}))
 	}
+}
+
+func TestPostHandshakeACKMultiFlightWrongEpochAndLateDuplicate(t *testing.T) {
+	state := newPostHandshakeKeyUpdateTestState(t, false)
+	state.KeySchedule.ResumptionMasterSecret = bytes.Repeat([]byte{0x33}, 32)
+	post := newPostHandshake(handshakeContext{state: state, cfg: &dtlsconfig.HandshakeConfig{
+		InitialRetransmitInterval: time.Second,
+		SetSessionTicket:          func(_, _, _, _ []byte, _ dtlsstate.SessionTicket) error { return nil },
+		LocalCertificates:         testHandshakeConfig13(t).LocalCertificates,
+	}})
+
+	firstOrig := protocol.RecordNumber{Epoch: dtlsflight13.EpochApplication, SequenceNumber: 10}
+	firstRetry := protocol.RecordNumber{Epoch: dtlsflight13.EpochApplication, SequenceNumber: 11}
+	secondLeft := protocol.RecordNumber{Epoch: dtlsflight13.EpochApplication, SequenceNumber: 20}
+	secondRight := protocol.RecordNumber{Epoch: dtlsflight13.EpochApplication, SequenceNumber: 21}
+	secondRetry := protocol.RecordNumber{Epoch: dtlsflight13.EpochApplication, SequenceNumber: 22}
+
+	conn := &postHandshakeKeyUpdateConn{
+		state: state,
+		result: &WriteResult{TrackedRecords: []SentHandshakeRecord{
+			{Number: firstOrig, Fragments: []SentHandshakeFragment{{MessageSequence: 0, Offset: 0, Length: 1}}},
+		}},
+	}
+	firstCompletion, firstCompletionCtx := newPostHandshakeCompletion()
+	require.NoError(t, post.startKeyUpdate(t.Context(), conn, postHandshakeCommand{
+		Kind:       commandSendKeyUpdate,
+		KeyUpdate:  keyUpdateCommand{Request: handshake.KeyUpdateNotRequested},
+		Completion: firstCompletion,
+	}))
+	firstID := postHandshakeFlightID{Category: postHandshakeKeyUpdate, MessageSequence: 0}
+	firstFlight := post.flights[firstID]
+	require.NotNil(t, firstFlight)
+
+	conn.result = &WriteResult{TrackedRecords: []SentHandshakeRecord{
+		{Number: firstRetry, Fragments: []SentHandshakeFragment{{MessageSequence: 0, Offset: 0, Length: 1}}},
+	}}
+	require.NoError(t, post.retransmitPostHandshakeFlight(t.Context(), conn, firstFlight, time.Now(), true))
+
+	conn.result = &WriteResult{TrackedRecords: []SentHandshakeRecord{
+		{Number: secondLeft, Fragments: []SentHandshakeFragment{{MessageSequence: 1, Offset: 0, Length: 10}}},
+		{Number: secondRight, Fragments: []SentHandshakeFragment{{MessageSequence: 1, Offset: 10, Length: 14}}},
+	}}
+	require.NoError(t, post.startNewSessionTicket(t.Context(), conn, false))
+	secondID := postHandshakeFlightID{Category: postHandshakeNewSessionTicket, MessageSequence: 1}
+	secondFlight := post.flights[secondID]
+	require.NotNil(t, secondFlight)
+
+	assert.Equal(t, firstID, post.recordIndex[firstOrig])
+	assert.Equal(t, firstID, post.recordIndex[firstRetry])
+	assert.Equal(t, secondID, post.recordIndex[secondLeft])
+	assert.Equal(t, secondID, post.recordIndex[secondRight])
+
+	// One ACK reaches both active flights, completes the first via its retry
+	// alias, retires only the first 10 bytes of the second, and includes a
+	// wrong-epoch entry reusing secondRight's sequence number.
+	wrongEpoch := protocol.RecordNumber{
+		Epoch:          dtlsflight13.EpochApplication + 1,
+		SequenceNumber: secondRight.SequenceNumber,
+	}
+	ack := protocol.ACK{Records: []protocol.RecordNumber{firstRetry, secondLeft, wrongEpoch}}
+	require.NoError(t, post.handlePostHandshakeReceive(t.Context(), conn, RecvHandshakeState{ACKs: []protocol.ACK{ack}}))
+
+	// Only the first flight completes and clears all of its routing entries.
+	_, firstStillActive := post.flights[firstID]
+	assert.False(t, firstStillActive)
+	require.ErrorIs(t, firstCompletionCtx.Err(), context.Canceled)
+	require.NoError(t, firstCompletion.result())
+	assert.Equal(t, 1, conn.commits)
+	assert.Equal(t, dtlsflight13.EpochApplication+1, state.LocalEpoch())
+	_, firstOrigIndexed := post.recordIndex[firstOrig]
+	_, firstRetryIndexed := post.recordIndex[firstRetry]
+	assert.False(t, firstOrigIndexed)
+	assert.False(t, firstRetryIndexed)
+
+	// The surviving flight retains exact offsets {10: 14} and projects them on retry.
+	require.Contains(t, post.flights, secondID)
+	assert.Equal(t, map[uint32]uint32{10: 14}, secondFlight.ack.pendingForMessage(secondID.MessageSequence))
+	_, secondLeftIndexed := post.recordIndex[secondLeft]
+	assert.False(t, secondLeftIndexed)
+	assert.Equal(t, secondID, post.recordIndex[secondRight])
+
+	conn.writtenPackets = nil
+	conn.result = &WriteResult{TrackedRecords: []SentHandshakeRecord{
+		{Number: secondRetry, Fragments: []SentHandshakeFragment{{MessageSequence: 1, Offset: 10, Length: 14}}},
+	}}
+	require.NoError(t, post.retransmitPostHandshakeFlight(t.Context(), conn, secondFlight, time.Now(), true))
+	require.Len(t, conn.writtenPackets, 1)
+	assert.Equal(t, map[uint32]uint32{10: 14}, conn.writtenPackets[0].HandshakeFragmentOffsets)
+
+	// A late duplicate ACK covering the completed flight and already-retired range
+	// causes no further completion and leaves the surviving flight intact.
+	dupACK := protocol.ACK{Records: []protocol.RecordNumber{firstOrig, firstRetry, secondLeft, wrongEpoch}}
+	require.NoError(t, post.handlePostHandshakeReceive(t.Context(), conn, RecvHandshakeState{ACKs: []protocol.ACK{dupACK}}))
+	assert.Equal(t, 1, conn.commits)
+	require.Contains(t, post.flights, secondID)
+	assert.Equal(t, map[uint32]uint32{10: 14}, secondFlight.ack.pendingForMessage(secondID.MessageSequence))
+
+	// Completing the surviving flight via its original record retires all its aliases.
+	require.NoError(t, post.handlePostHandshakeReceive(t.Context(), conn, RecvHandshakeState{
+		ACKs: []protocol.ACK{{Records: []protocol.RecordNumber{secondRight}}},
+	}))
+	assert.Empty(t, post.flights)
+	assert.Empty(t, post.recordIndex)
+	assert.False(t, secondFlight.ack.hasPending())
+
+	// A late ACK for the surviving flight's retry alias causes no further completion.
+	require.NoError(t, post.handlePostHandshakeReceive(t.Context(), conn, RecvHandshakeState{
+		ACKs: []protocol.ACK{{Records: []protocol.RecordNumber{secondRetry}}},
+	}))
+	assert.Equal(t, 1, conn.commits)
+	assert.Empty(t, post.flights)
+	assert.Empty(t, post.recordIndex)
 }

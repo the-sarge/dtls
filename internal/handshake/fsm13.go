@@ -361,7 +361,7 @@ func (s *fsm13) wait(ctx context.Context, conn Conn) (State, error) {
 
 func (s *fsm13) finish(ctx context.Context, conn Conn) (State, error) {
 	var finalFlightC <-chan time.Time
-	if s.currentFlight.IsLastSendFlight() && len(s.flightACK.pending) != 0 {
+	if s.currentFlight.IsLastSendFlight() && s.flightACK.hasPending() {
 		// Application traffic can flow while Finished awaits its ACK. Keep the
 		// original deadline across writes and retain handshake keys until ACKed.
 		timer := s.cfg.NewTimer(max(time.Until(s.retransmitAt), 0))
@@ -550,7 +550,7 @@ func (s *fsm13) applyACKProgress(result ACKResult) {
 }
 
 func (s *fsm13) transitionAfterACK(result ACKResult, peerRetransmit bool) receivedFlightTransition {
-	if len(result.Messages) != 0 && len(s.flightACK.pending) == 0 {
+	if len(result.Messages) != 0 && !s.flightACK.hasPending() {
 		s.retransmit = false
 		if s.currentFlight.IsLastSendFlight() {
 			return receivedFlightTransition{state: StateFinished}

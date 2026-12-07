@@ -2015,3 +2015,128 @@ func TestHandshakeFSMACKAfterFragmentSplit(t *testing.T) {
 	flight.track(retry)
 	assert.Empty(t, flight.pending)
 }
+
+func TestHandshakeFSM13ACKMultiMessageZeroLengthAndEmptyACK(t *testing.T) {
+	state := newTestState13(t, false)
+	state.SetRemoteEpoch(dtlsflight13.EpochHandshake)
+	cfg := testHandshakeConfig13(t)
+	cfg.InitialRetransmitInterval = time.Second
+
+	firstPacket := &dtlsflight.Outbound{
+		Epoch:      dtlsflight13.EpochHandshake,
+		Protection: dtlsflight.ProtectionCiphertext,
+		Content: &handshake.Handshake{
+			Header:  handshake.Header{Type: handshake.TypeEncryptedExtensions, MessageSequence: 1},
+			Message: &handshake.MessageEncryptedExtensions{},
+		},
+	}
+	secondPacket := &dtlsflight.Outbound{
+		Epoch:      dtlsflight13.EpochHandshake,
+		Protection: dtlsflight.ProtectionCiphertext,
+		Content: &handshake.Handshake{
+			Header:  handshake.Header{Type: handshake.TypeFinished, MessageSequence: 2, Length: 20, FragmentLength: 20},
+			Message: &handshake.MessageFinished{VerifyData: make([]byte, 20)},
+		},
+	}
+
+	fsm := &fsm13{
+		currentFlight:      dtlsflight13.Flight4,
+		flights:            []*dtlsflight.Outbound{firstPacket, secondPacket},
+		retransmit:         true,
+		retransmitInterval: cfg.InitialRetransmitInterval,
+		handshakeContext:   handshakeContext{state: state, cache: dtlsflight.NewCache(), cfg: cfg},
+		establishment:      NewEstablishment(),
+	}
+	fsm.prepareFlightACKTracking(fsm.flights, true)
+
+	origZero := protocol.RecordNumber{Epoch: dtlsflight13.EpochHandshake, SequenceNumber: 1}
+	origSecond := protocol.RecordNumber{Epoch: dtlsflight13.EpochHandshake, SequenceNumber: 2}
+	conn := &postHandshakeWriteConn{
+		result: &WriteResult{TrackedRecords: []SentHandshakeRecord{
+			{Number: origZero, Fragments: []SentHandshakeFragment{{MessageSequence: 1, Offset: 0, Length: 0}}},
+			{Number: origSecond, Fragments: []SentHandshakeFragment{{MessageSequence: 2, Offset: 0, Length: 20}}},
+		}},
+	}
+	sendState, err := fsm.send(t.Context(), conn)
+	require.NoError(t, err)
+	assert.Equal(t, StateWaiting, sendState)
+	assert.True(t, fsm.flightACK.hasPending())
+	assert.Equal(t, map[uint32]uint32{0: 0}, fsm.flightACK.pendingForMessage(1))
+	assert.Equal(t, map[uint32]uint32{0: 20}, fsm.flightACK.pendingForMessage(2))
+
+	// An inbound empty ACK on an eligible retransmitting flight yields
+	// StateSending and leaves both messages pending without retiring coverage.
+	emptyACK := RecvHandshakeState{Done: make(chan struct{}), ACKs: []protocol.ACK{{}}}
+	transition, err := fsm.handleReceivedFlight(t.Context(), conn, emptyACK)
+	require.NoError(t, err)
+	assert.Equal(t, StateSending, transition.state)
+	require.Len(t, fsm.flights, 2)
+	assert.Nil(t, firstPacket.HandshakeFragmentOffsets)
+	assert.Nil(t, secondPacket.HandshakeFragmentOffsets)
+	assert.Equal(t, map[uint32]uint32{0: 0}, fsm.flightACK.pendingForMessage(1))
+	assert.Equal(t, map[uint32]uint32{0: 20}, fsm.flightACK.pendingForMessage(2))
+
+	// Retransmit both messages (splitting the second into 8 + 12 bytes).
+	// The zero-length token remains pending through retransmission.
+	retryZero := protocol.RecordNumber{Epoch: dtlsflight13.EpochHandshake, SequenceNumber: 3}
+	retryLeft := protocol.RecordNumber{Epoch: dtlsflight13.EpochHandshake, SequenceNumber: 4}
+	retryRight := protocol.RecordNumber{Epoch: dtlsflight13.EpochHandshake, SequenceNumber: 5}
+	conn.result = &WriteResult{TrackedRecords: []SentHandshakeRecord{
+		{Number: retryZero, Fragments: []SentHandshakeFragment{{MessageSequence: 1, Offset: 0, Length: 0}}},
+		{Number: retryLeft, Fragments: []SentHandshakeFragment{{MessageSequence: 2, Offset: 0, Length: 8}}},
+		{Number: retryRight, Fragments: []SentHandshakeFragment{{MessageSequence: 2, Offset: 8, Length: 12}}},
+	}}
+	sendState, err = fsm.send(t.Context(), conn)
+	require.NoError(t, err)
+	assert.Equal(t, StateWaiting, sendState)
+	assert.Equal(t, map[uint32]uint32{0: 0}, fsm.flightACK.pendingForMessage(1))
+	assert.Equal(t, map[uint32]uint32{0: 20}, fsm.flightACK.pendingForMessage(2))
+
+	// Wrong-epoch ACK reusing retryZero's sequence number retires nothing.
+	wrongEpoch := protocol.RecordNumber{Epoch: dtlsflight13.EpochApplication, SequenceNumber: retryZero.SequenceNumber}
+	transition, err = fsm.handleReceivedFlight(t.Context(), conn, RecvHandshakeState{
+		Done: make(chan struct{}),
+		ACKs: []protocol.ACK{{Records: []protocol.RecordNumber{wrongEpoch}}},
+	})
+	require.NoError(t, err)
+	assert.Equal(t, StateWaiting, transition.state)
+	require.Len(t, fsm.flights, 2)
+	assert.Equal(t, map[uint32]uint32{0: 0}, fsm.flightACK.pendingForMessage(1))
+
+	// One covering ACK retires message 1's zero-length token and the first
+	// 8 bytes of message 2, pruning message 1 and selecting {8: 12} on message 2.
+	transition, err = fsm.handleReceivedFlight(t.Context(), conn, RecvHandshakeState{
+		Done: make(chan struct{}),
+		ACKs: []protocol.ACK{{Records: []protocol.RecordNumber{retryZero, retryLeft}}},
+	})
+	require.NoError(t, err)
+	assert.Equal(t, StateSending, transition.state)
+	require.Equal(t, []*dtlsflight.Outbound{secondPacket}, fsm.flights)
+	assert.Equal(t, map[uint32]uint32{8: 12}, secondPacket.HandshakeFragmentOffsets)
+	assert.Empty(t, fsm.flightACK.pendingForMessage(1))
+	assert.Equal(t, map[uint32]uint32{8: 12}, fsm.flightACK.pendingForMessage(2))
+
+	// A later ACK for the original 20-byte record completes the flight, and
+	// a subsequent retry receipt cannot recreate retired work.
+	transition, err = fsm.handleReceivedFlight(t.Context(), conn, RecvHandshakeState{
+		Done: make(chan struct{}),
+		ACKs: []protocol.ACK{{Records: []protocol.RecordNumber{origSecond}}},
+	})
+	require.NoError(t, err)
+	assert.Equal(t, StateWaiting, transition.state)
+	assert.False(t, fsm.retransmit)
+	assert.Empty(t, fsm.flights)
+	assert.False(t, fsm.flightACK.hasPending())
+
+	fsm.flightACK.track(conn.result)
+	assert.False(t, fsm.flightACK.hasPending())
+
+	// Late duplicate ACK for the original zero-length record produces no change.
+	transition, err = fsm.handleReceivedFlight(t.Context(), conn, RecvHandshakeState{
+		Done: make(chan struct{}),
+		ACKs: []protocol.ACK{{Records: []protocol.RecordNumber{origZero, retryRight}}},
+	})
+	require.NoError(t, err)
+	assert.Equal(t, StateWaiting, transition.state)
+	assert.False(t, fsm.flightACK.hasPending())
+}
