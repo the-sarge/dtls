@@ -326,26 +326,26 @@ func flightTestPipe(ctx context.Context, clientEndpoint TestEndpoint, serverEndp
 	chB := make(chan dtlshandshake.RecvHandshakeState)
 
 	return &flightTestConn{
-			state:          dtlsstate.NewState12(false),
-			handshakeCache: ca,
-			otherEndCache:  cb,
-			recv:           chA,
-			otherEndRecv:   chB,
-			done:           ctx.Done(),
-			filter:         clientEndpoint.Filter,
-			retransmit:     clientEndpoint.Retransmit,
-			delay:          clientEndpoint.Delay,
-		}, &flightTestConn{
-			state:          dtlsstate.NewState12(false),
-			handshakeCache: cb,
-			otherEndCache:  ca,
-			recv:           chB,
-			otherEndRecv:   chA,
-			done:           ctx.Done(),
-			filter:         serverEndpoint.Filter,
-			retransmit:     serverEndpoint.Retransmit,
-			delay:          serverEndpoint.Delay,
-		}
+		state:          dtlsstate.NewState12(false),
+		handshakeCache: ca,
+		otherEndCache:  cb,
+		recv:           chA,
+		otherEndRecv:   chB,
+		done:           ctx.Done(),
+		filter:         clientEndpoint.Filter,
+		retransmit:     clientEndpoint.Retransmit,
+		delay:          clientEndpoint.Delay,
+	}, &flightTestConn{
+		state:          dtlsstate.NewState12(false),
+		handshakeCache: cb,
+		otherEndCache:  ca,
+		recv:           chB,
+		otherEndRecv:   chA,
+		done:           ctx.Done(),
+		filter:         serverEndpoint.Filter,
+		retransmit:     serverEndpoint.Retransmit,
+		delay:          serverEndpoint.Delay,
+	}
 }
 
 type flightTestConn struct {
