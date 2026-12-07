@@ -21,7 +21,7 @@ const (
 	MaxSequenceNumber = recordwire.MaxSequenceNumber
 
 	maxConnectionIDLength      = math.MaxUint8
-	minDTLSCiphertextRecordLen = 16
+	minDTLSCiphertextRecordLen = recordwire.MinCiphertextRecordLen
 	maxDTLSCiphertextRecordLen = recordwire.MaxCiphertextRecordLen
 )
 
