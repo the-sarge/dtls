@@ -12,7 +12,7 @@ vars:
   ACTIONLINT_PKG: github.com/rhysd/actionlint/cmd/actionlint
   FUZZTIME: '{{.FUZZTIME | default "5s"}}'
   # Space-separated shell globs treated as documentation by scripts/ci-classify.sh.
-  CI_DOCS_GLOBS: '*.md docs/* DEV-JOURNAL.md LICENSE LICENSE.* LICENSES/*'
+  CI_DOCS_GLOBS: '*.md docs/*.md DEV-JOURNAL.md LICENSE LICENSE.md LICENSE.txt LICENSES/*.txt'
 
 tasks:
   ci:
@@ -51,11 +51,18 @@ tasks:
   preflight:
     desc: Full local certification with head/base receipt
     cmds:
-      - task: deep-check
-      - git status --short --branch
-      - git log -1 --format='preflight head %H'
       - |
-        base_sha="$(git rev-parse --verify '{{.BASE_REF | default "origin/main"}}^{commit}')"
+        base_ref='{{.BASE_REF}}'
+        if [ -z "$base_ref" ]; then
+          base_ref='{{.CI_BASE_SHA}}'
+        fi
+        if [ -z "$base_ref" ]; then
+          base_ref="${CI_BASE_SHA:-origin/main}"
+        fi
+        base_sha="$(git rev-parse --verify "${base_ref}^{commit}")"
+        CI_BASE_SHA="$base_sha" task deep-check
+        git status --short --branch
+        git log -1 --format='preflight head %H'
         printf 'preflight base %s\n' "$base_sha"
 
   format-check:

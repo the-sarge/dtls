@@ -122,6 +122,9 @@ jobs:
   codeql:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
+      security-events: write
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -143,22 +146,11 @@ jobs:
         uses: github/codeql-action/autobuild@b96794f015dfd88f77b49b1c93e0fa7110f94c63 # v4.38.0
 
       - name: Perform CodeQL analysis
-        id: analyze
         uses: github/codeql-action/analyze@b96794f015dfd88f77b49b1c93e0fa7110f94c63 # v4.38.0
-        with:
-          upload: never
-
-      - name: Upload CodeQL SARIF report
-        if: ${{ !cancelled() && steps.analyze.outputs.sarif-output != '' }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: codeql-sarif
-          path: ${{ steps.analyze.outputs.sarif-output }}
-          retention-days: 14
-          if-no-files-found: warn
 
   interop:
     uses: pion/dtls-interop/.github/workflows/interop-tests.yaml@6c2df3e4a5e0464c836694eae82bab05ba5caf53 # main
     with:
       dtls-repository: ${{ github.repository }}
       dtls-ref: ${{ github.sha }}
+      interop-ref: 6c2df3e4a5e0464c836694eae82bab05ba5caf53

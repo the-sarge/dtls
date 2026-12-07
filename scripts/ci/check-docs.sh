@@ -23,7 +23,7 @@ if [[ "${CI_DOCS_SNAPSHOT:-0}" == "1" || "$merge_base" == "$head_sha" ]]; then
   empty_tree="4b825dc642cb6eb9a060e54bf8d69288fbee4904"
   set -f
   # shellcheck disable=SC2206
-  doc_globs=(${CI_DOCS_GLOBS:-*.md docs/* DEV-JOURNAL.md LICENSE LICENSE.* LICENSES/*})
+  doc_globs=(${CI_DOCS_GLOBS:-*.md docs/*.md DEV-JOURNAL.md LICENSE LICENSE.md LICENSE.txt LICENSES/*.txt})
   set +f
   git diff --check "$empty_tree" "$head_sha" -- "${doc_globs[@]}"
 else
