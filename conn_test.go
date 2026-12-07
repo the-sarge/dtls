@@ -3641,3 +3641,97 @@ func TestReadAfterCloseNotifyWithNothingQueued(t *testing.T) {
 	_, err = server.readAfterClose(make([]byte, 16))
 	assert.ErrorIs(t, err, io.EOF)
 }
+
+type shortRecordProtection struct {
+	samples []int
+}
+
+func (*shortRecordProtection) Seal(_ cryptosuite.Record, plaintext []byte) ([]byte, error) {
+	return append(bytes.Clone(plaintext), 0), nil
+}
+
+func (*shortRecordProtection) Open(_ cryptosuite.Record, ciphertext []byte) ([]byte, error) {
+	return ciphertext[:len(ciphertext)-1], nil
+}
+
+func (p *shortRecordProtection) Mask(sample []byte) ([]byte, error) {
+	p.samples = append(p.samples, len(sample))
+
+	return []byte{0, 0}, nil
+}
+
+func TestCustomSuiteShortUnifiedRecords(t *testing.T) {
+	for _, tc := range []struct {
+		name                 string
+		kind                 protocol.ContentType
+		length, sample, want int
+	}{
+		{"application", protocol.ContentTypeApplicationData, 1, 8, 16},
+		{"handshake", protocol.ContentTypeHandshake, handshake.HeaderLength + 1, 8, 16},
+		{"alert", protocol.ContentTypeAlert, 2, 8, 16},
+		{"ack", protocol.ContentTypeACK, 2, 8, 16},
+		{"larger sample", protocol.ContentTypeApplicationData, 1, 20, 20},
+		{"already long", protocol.ContentTypeApplicationData, 21, 8, 23},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			conn, _ := newTestConnWithWriteProtection(t)
+			state := conn.state.(*dtlsstate.State13)
+			generation, ok := state.TrafficKeys.Write(dtlsflight13.EpochApplication)
+			require.True(t, ok)
+			caps, err := cryptosuite.NewAEADCapabilities(protocol.Version1_3, 44, 0, 1, tc.sample)
+			require.NoError(t, err)
+			generation.CipherSuite = &customCapabilitiesSuite{Suite: state.CipherSuite, capabilities: caps}
+			protection := &shortRecordProtection{}
+			generation.Protection = protection
+			raw, err := conn.sealRecordContent(generation.Epoch, 1, tc.kind, make([]byte, tc.length))
+			require.NoError(t, err)
+			record, err := recordlayer.ParseRecord(raw, 0)
+			require.NoError(t, err)
+			require.Len(t, record.Payload(), tc.want)
+			_, _, err = conn.openCiphertextWithGeneration(record, generation)
+			require.NoError(t, err)
+			require.Equal(t, []int{tc.sample, tc.sample}, protection.samples)
+		})
+	}
+}
+
+func TestCustomSuiteShortHandshakeFit(t *testing.T) {
+	for _, tc := range []struct {
+		name              string
+		maxPlaintext, mtu int
+		wantFit           bool
+	}{
+		{"exact fit", 44, 21, true},
+		{"short MTU", 44, 20, false},
+		{"short suite", 14, 21, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			conn, _ := newTestConnWithWriteProtection(t)
+			conn.maximumTransmissionUnit = tc.mtu
+			state := conn.state.(*dtlsstate.State13)
+			gen, ok := state.TrafficKeys.Write(dtlsflight13.EpochHandshake)
+			require.True(t, ok)
+			caps, err := cryptosuite.NewAEADCapabilities(protocol.Version1_3, tc.maxPlaintext, 0, 1, 8)
+			require.NoError(t, err)
+			gen.CipherSuite = &customCapabilitiesSuite{Suite: state.CipherSuite, capabilities: caps}
+			protection := &shortRecordProtection{}
+			gen.Protection = protection
+			message := &handshake.Handshake{Message: &handshake.MessageFinished{VerifyData: []byte{1}}}
+			out := &dtlsflight.Outbound{Epoch: gen.Epoch, Content: message, Protection: dtlsflight.ProtectionCiphertext}
+			records, err := conn.prepareHandshakeRecords(out, message)
+			if tc.wantFit {
+				require.NoError(t, err)
+				require.Len(t, records, 1)
+				require.Len(t, records[0].raw, 21)
+				return
+			}
+			require.ErrorIs(t, err, dtlserrors.ErrInvalidPacketLength)
+			require.Empty(t, records)
+			require.Empty(t, protection.samples)
+			if tc.maxPlaintext == 14 {
+				_, err = conn.sealRecordContent(gen.Epoch, 1, protocol.ContentTypeAlert, []byte{1, 0})
+				require.ErrorIs(t, err, cryptosuite.ErrInvalidCapabilities)
+			}
+		})
+	}
+}

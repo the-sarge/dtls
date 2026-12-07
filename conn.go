@@ -1515,6 +1515,10 @@ func marshalUnifiedInnerPlaintext(plaintext []byte, contentType protocol.Content
 	return innerPlaintext, padding, nil
 }
 
+func unifiedPaddingDeficit(protectedLen, sampleLen int) int {
+	return max(0, max(recordwire.MinCiphertextRecordLen, sampleLen)-protectedLen)
+}
+
 func padUnifiedPlaintext(capabilities cryptosuite.Capabilities, innerPlaintext, plaintext []byte, contentType protocol.ContentType, padding int) ([]byte, int, int, error) {
 	protectedLen, err := capabilities.ProtectedLen(len(innerPlaintext))
 	if err != nil {
@@ -1528,8 +1532,8 @@ func padUnifiedPlaintext(capabilities cryptosuite.Capabilities, innerPlaintext, 
 	if sampleLen <= 0 {
 		return nil, 0, 0, cryptosuite.ErrInvalidCapabilities
 	}
-	if protectedLen < sampleLen {
-		innerPlaintext, err = recordlayer.MarshalInnerPlaintext(plaintext, contentType, padding+sampleLen-protectedLen)
+	if extra := unifiedPaddingDeficit(protectedLen, sampleLen); extra > 0 {
+		innerPlaintext, err = recordlayer.MarshalInnerPlaintext(plaintext, contentType, padding+extra)
 		if err != nil {
 			return nil, 0, 0, err
 		}
@@ -1785,9 +1789,10 @@ func (l handshakeRecordLayout) remaining(plaintextLen int, padding uint) (int, e
 	if err != nil {
 		return 0, err
 	}
-	extra := max(0, l.capabilities.MaskLen()-protectedLen)
+	extra := 0
 	protectedLimit := l.mtu - l.headerLen
 	if l.capabilities.Version() == protocol.Version1_3 {
+		extra = unifiedPaddingDeficit(protectedLen, l.capabilities.MaskLen())
 		protectedLimit = min(protectedLimit, recordwire.MaxCiphertextRecordLen)
 	}
 

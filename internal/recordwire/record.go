@@ -15,6 +15,7 @@ import (
 const (
 	FixedHeaderSize        = 13
 	MaxSequenceNumber      = 0x0000ffffffffffff
+	MinCiphertextRecordLen = 16
 	MaxCiphertextRecordLen = (1 << 14) + 256
 	UnifiedFixedBits       = 0x20
 	CIDBit                 = 0x10
