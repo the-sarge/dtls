@@ -1299,6 +1299,88 @@ func TestCustomSuiteHandshakeFragmentSizing(t *testing.T) {
 	assert.EqualValues(t, suiteMaxPlaintext, suite.maxObserved.Load())
 }
 
+type sizingTrafficProtection struct {
+	capabilities cryptosuite.Capabilities
+}
+
+func (p *sizingTrafficProtection) Seal(_ cryptosuite.Record, plaintext []byte) ([]byte, error) {
+	protectedLen, err := p.capabilities.ProtectedLen(len(plaintext))
+	if err != nil {
+		return nil, err
+	}
+
+	return make([]byte, protectedLen), nil
+}
+
+func (*sizingTrafficProtection) Open(cryptosuite.Record, []byte) ([]byte, error) {
+	return nil, cryptosuite.ErrAuthenticationFailed
+}
+
+func (*sizingTrafficProtection) Mask([]byte) ([]byte, error) {
+	return make([]byte, 2), nil
+}
+
+func TestCustomSuiteUnifiedCiphertextCeilingFragment(t *testing.T) {
+	capabilities, err := cryptosuite.NewAEADCapabilities(protocol.Version1_3, 16384, 241, 16, 16)
+	require.NoError(t, err)
+	layout := handshakeRecordLayout{
+		capabilities: capabilities,
+		mtu:          20000,
+		headerLen:    5,
+		limit:        maxDTLS13InnerPlaintextLen,
+		padded:       true,
+	}
+
+	deficit, err := layout.remaining(handshake.HeaderLength+16371, 0)
+	require.NoError(t, err)
+	assert.Equal(t, -1, deficit, "16641-byte protected payload must report a 1-byte deficit")
+
+	fit, err := layout.remaining(handshake.HeaderLength+16370, 0)
+	require.NoError(t, err)
+	assert.Zero(t, fit, "16640-byte protected payload must fit at the unified ciphertext ceiling")
+
+	maskOverCapabilities, err := cryptosuite.NewAEADCapabilities(protocol.Version1_3, maxDTLS13InnerPlaintextLen, 256, 16, recordwire.MaxCiphertextRecordLen+1)
+	require.NoError(t, err)
+	maskOverLayout := layout
+	maskOverLayout.capabilities = maskOverCapabilities
+	maskDeficit, err := maskOverLayout.remaining(handshake.HeaderLength+1, 0)
+	require.NoError(t, err)
+	assert.Equal(t, -1, maskDeficit, "mask padding pushing protected payload to 16641 must report a deficit")
+
+	maskFitCapabilities, err := cryptosuite.NewAEADCapabilities(protocol.Version1_3, maxDTLS13InnerPlaintextLen, 256, 16, recordwire.MaxCiphertextRecordLen)
+	require.NoError(t, err)
+	maskFitLayout := layout
+	maskFitLayout.capabilities = maskFitCapabilities
+	maskFit, err := maskFitLayout.remaining(handshake.HeaderLength+1, 0)
+	require.NoError(t, err)
+	assert.Zero(t, maskFit, "mask padding reaching 16640 must fit")
+
+	conn, _ := newTestConnWithWriteProtection(t)
+	conn.maximumTransmissionUnit = 20000
+	state, ok := conn.state.(*dtlsstate.State13)
+	require.True(t, ok)
+	generation, ok := state.TrafficKeys.Write(dtlsflight13.EpochHandshake)
+	require.True(t, ok)
+	generation.CipherSuite = &customCapabilitiesSuite{Suite: state.CipherSuite, capabilities: capabilities}
+	generation.Protection = &sizingTrafficProtection{capabilities: capabilities}
+
+	message := &handshake.Handshake{Message: &handshake.MessageFinished{VerifyData: bytes.Repeat([]byte{0x5a}, 16371)}}
+	outbound := &dtlsflight.Outbound{
+		Epoch:      dtlsflight13.EpochHandshake,
+		Content:    message,
+		Protection: dtlsflight.ProtectionCiphertext,
+		TrackACK:   true,
+	}
+	prepared, err := conn.prepareHandshakeRecords(outbound, message)
+	require.NoError(t, err)
+	require.Len(t, prepared, 2)
+	assert.EqualValues(t, 16370, prepared[0].tracked.Fragments[0].Length)
+	assert.EqualValues(t, 1, prepared[1].tracked.Fragments[0].Length)
+	parsed, err := recordlayer.ParseRecord(prepared[0].raw, 0)
+	require.NoError(t, err)
+	assert.Len(t, parsed.Payload(), recordwire.MaxCiphertextRecordLen)
+}
+
 type failingTrafficProtection struct {
 	cryptosuite.TrafficProtection
 	sealErr     error

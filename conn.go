@@ -1786,8 +1786,12 @@ func (l handshakeRecordLayout) remaining(plaintextLen int, padding uint) (int, e
 		return 0, err
 	}
 	extra := max(0, l.capabilities.MaskLen()-protectedLen)
+	protectedLimit := l.mtu - l.headerLen
+	if l.capabilities.Version() == protocol.Version1_3 {
+		protectedLimit = min(protectedLimit, recordwire.MaxCiphertextRecordLen)
+	}
 
-	return min(limit-plaintextLen-extra, l.mtu-l.headerLen-protectedLen-extra), nil
+	return min(limit-plaintextLen-extra, protectedLimit-protectedLen-extra), nil
 }
 
 func (c *Conn) fitHandshakeFragment(layout handshakeRecordLayout, length int, fixedPadding *uint) (uint32, uint, error) {

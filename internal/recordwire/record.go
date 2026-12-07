@@ -13,13 +13,14 @@ import (
 )
 
 const (
-	FixedHeaderSize   = 13
-	MaxSequenceNumber = 0x0000ffffffffffff
-	UnifiedFixedBits  = 0x20
-	CIDBit            = 0x10
-	SequenceBit       = 0x08
-	LengthBit         = 0x04
-	EpochMask         = 0x03
+	FixedHeaderSize        = 13
+	MaxSequenceNumber      = 0x0000ffffffffffff
+	MaxCiphertextRecordLen = (1 << 14) + 256
+	UnifiedFixedBits       = 0x20
+	CIDBit                 = 0x10
+	SequenceBit            = 0x08
+	LengthBit              = 0x04
+	EpochMask              = 0x03
 )
 
 // DecodeHeader returns the header and payload lengths. It validates the header;
